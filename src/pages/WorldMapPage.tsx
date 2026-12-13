@@ -17,10 +17,12 @@ import {
   isWorldUnlocked,
   mapNodeLayout,
   type AdventureLesson,
+  type AdventureWorld,
   type AdventureNodeId,
 } from '../data/adventureWorlds';
 import { getWorldBossArt } from '../data/bosses';
 import { getWorldBackdropUrl } from '../assets/assetManifest';
+import { useDemoMode } from '../context/DemoModeContext';
 import { lessonCurriculum } from '../data/lessonCurriculum';
 import { getWorldVisualTheme } from '../games/worldThemes';
 import { progressStore } from '../storage/progressStore';
@@ -95,6 +97,7 @@ export function WorldMapPage({
   totalBadgesCount,
 }: WorldMapPageProps) {
   const { locale, t } = useLocale();
+  const { demoMode } = useDemoMode();
   const lessonRecords = progressStore.getLessonProgressRecords();
   const stageResults = progressStore.getAllStageResults();
 
@@ -114,7 +117,11 @@ export function WorldMapPage({
 
   const selectedWorld =
     worlds.find((w) => w.id === selectedWorldId) ?? worlds[0];
-  const worldUnlocked = isWorldUnlocked(selectedWorld.id, worlds);
+  const worldUnlocked = demoMode || isWorldUnlocked(selectedWorld.id, worlds);
+  const lessonStateOf = (world: AdventureWorld, lesson: AdventureLesson) => {
+    const base = getLessonState(world, lesson);
+    return demoMode && base === 'locked' ? 'unlocked' : base;
+  };
   const worldTheme = getWorldVisualTheme(selectedWorld.id);
   const selectedBossArt = getWorldBossArt(selectedWorld.id);
 
@@ -122,7 +129,7 @@ export function WorldMapPage({
     selectedWorld.lessons.find((l) => l.id === selectedLessonId) ??
     selectedWorld.lessons[0];
   const selectedLessonState = worldUnlocked
-    ? getLessonState(selectedWorld, selectedLesson)
+    ? lessonStateOf(selectedWorld, selectedLesson)
     : 'locked';
 
   const curriculumLevel = useMemo(() => {
@@ -151,16 +158,15 @@ export function WorldMapPage({
         totalBadgesCount={totalBadgesCount}
       />
 
-      {/* Top Hero Strip: World Selector Ribbon + Continue Next Stage CTA */}
-      <div className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-800/80 bg-slate-900/70 px-5 py-2.5">
-        {/* 6-World Horizontal Selector Strip */}
+      {/* World Selector: 6-column grid (no overflow at 1024px+) */}
+      <div className="shrink-0 border-b border-slate-800/80 bg-slate-900/70 px-5 py-2.5">
         <div
-          className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto"
+          className="grid grid-cols-6 gap-2.5"
           role="tablist"
           aria-label="Cambodia Adventure Worlds"
         >
           {worlds.map((world) => {
-            const unlocked = isWorldUnlocked(world.id, worlds);
+            const unlocked = demoMode || isWorldUnlocked(world.id, worlds);
             const complete = isWorldComplete(world);
             const prog = getWorldProgress(world);
             const stars = getWorldStars(world);
@@ -177,11 +183,11 @@ export function WorldMapPage({
                   setSelectedWorldId(world.id);
                   const currentLesson =
                     world.lessons.find(
-                      (l) => getLessonState(world, l) === 'current',
+                      (l) => lessonStateOf(world, l) === 'current',
                     ) ?? world.lessons[0];
                   setSelectedLessonId(currentLesson.id);
                 }}
-                className={`flex shrink-0 items-center gap-2.5 rounded-xl border px-3 py-1.5 text-left transition ${
+                className={`flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition ${
                   isSelected
                     ? 'border-amber-400/70 bg-amber-400/15 text-white shadow-md shadow-amber-500/10'
                     : unlocked
@@ -190,7 +196,7 @@ export function WorldMapPage({
                 }`}
               >
                 <div
-                  className="relative h-9 w-14 shrink-0 overflow-hidden rounded-lg border border-white/15"
+                  className="relative h-9 w-12 shrink-0 overflow-hidden rounded-lg border border-white/15"
                   data-testid={`world-thumb-${world.id}`}
                 >
                   <img
@@ -219,8 +225,8 @@ export function WorldMapPage({
                   )}
                   </div>
                 </div>
-                <div>
-                  <div className="text-xs font-bold leading-tight">
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-bold leading-tight">
                     {world.title}
                   </div>
                   <div className="mt-0.5 flex items-center gap-2 text-[10px] text-slate-400">
@@ -237,32 +243,6 @@ export function WorldMapPage({
             );
           })}
         </div>
-
-        {/* Hero CTA: Continue Next Stage */}
-        <button
-          type="button"
-          data-testid="continue-next-stage-btn"
-          onClick={() => onStartStage(nextStageInfo.target)}
-          className="flex shrink-0 items-center gap-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-4 py-2 text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110"
-        >
-          <Play className="h-4 w-4 fill-slate-950" />
-          <div className="text-left leading-tight">
-            <div
-              className={`text-xs font-extrabold uppercase tracking-wide ${
-                locale === 'km' ? 'font-khmer normal-case leading-normal' : ''
-              }`}
-            >
-              {t('continueNextStage')}
-            </div>
-            <div className="text-[11px] font-semibold text-slate-900">
-              W{nextStageInfo.target.worldId} ·{' '}
-              {nextStageInfo.target.levelId === 'boss'
-                ? 'Boss'
-                : `L${nextStageInfo.target.levelId}`}{' '}
-              · S{nextStageInfo.target.stageIndex + 1} ({nextStageInfo.stageTitleEn})
-            </div>
-          </div>
-        </button>
       </div>
 
       {/* Main Illustrated Horizontal Map Area */}
@@ -284,8 +264,9 @@ export function WorldMapPage({
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0b0e24]/65 via-[#101432]/40 to-[#090c1e]/80" />
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(9,12,30,0.65)_100%)]" />
 
-          {/* World Header Overlay (Top-Left of Map) */}
-          <div className="pointer-events-none absolute top-3 left-5 z-10 max-w-md rounded-2xl border border-white/10 bg-slate-950/70 px-4 py-2 backdrop-blur-md">
+          {/* World Banner Header: title (left) + Continue CTA / lock hint (right) */}
+          <div className="absolute top-3 right-5 left-5 z-10 flex items-start justify-between gap-4">
+          <div className="pointer-events-none max-w-md rounded-2xl border border-white/10 bg-slate-950/70 px-4 py-2 backdrop-blur-md">
             <div className="flex items-center gap-2">
               <span className="rounded-md bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold text-amber-300">
                 World {selectedWorld.id} / 6
@@ -300,14 +281,41 @@ export function WorldMapPage({
             </p>
           </div>
 
+          <div className="flex flex-col items-end gap-2">
+          <button
+            type="button"
+            data-testid="continue-next-stage-btn"
+            onClick={() => onStartStage(nextStageInfo.target)}
+            className="flex shrink-0 items-center gap-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-4 py-2 text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110"
+          >
+            <Play className="h-4 w-4 fill-slate-950" />
+            <div className="text-left leading-tight">
+              <div
+                className={`text-xs font-extrabold uppercase tracking-wide ${
+                  locale === 'km' ? 'font-khmer normal-case leading-normal' : ''
+                }`}
+              >
+                {t('continueNextStage')}
+              </div>
+              <div className="text-[11px] font-semibold text-slate-900">
+                W{nextStageInfo.target.worldId} ·{' '}
+                {nextStageInfo.target.levelId === 'boss'
+                  ? 'Boss'
+                  : `L${nextStageInfo.target.levelId}`}{' '}
+                · S{nextStageInfo.target.stageIndex + 1} ({nextStageInfo.stageTitleEn})
+              </div>
+            </div>
+          </button>
           {!worldUnlocked && (
-            <div className="pointer-events-none absolute top-3 right-5 z-10 flex items-center gap-2 rounded-xl border border-rose-400/40 bg-rose-950/80 px-3.5 py-2 text-xs text-rose-200 backdrop-blur-md">
+            <div className="pointer-events-none flex max-w-sm items-center gap-2 rounded-xl border border-rose-400/40 bg-rose-950/80 px-3.5 py-2 text-xs text-rose-200 backdrop-blur-md">
               <Lock className="h-4 w-4 shrink-0" />
               <span className={locale === 'km' ? 'font-khmer leading-normal' : ''}>
                 {t('unlockWorldHint')}
               </span>
             </div>
           )}
+          </div>
+          </div>
 
           {/* Interactive SVG Cambodia Adventure Map (L1-L8 + Boss + Category Banners) */}
           <svg
@@ -392,7 +400,7 @@ export function WorldMapPage({
               const pos = mapNodeLayout[idx];
               if (!pos) return null;
               const state = worldUnlocked
-                ? getLessonState(selectedWorld, lesson)
+                ? lessonStateOf(selectedWorld, lesson)
                 : 'locked';
               const isSelected = lesson.id === selectedLesson.id;
               const tone = NODE_TONE_COLORS[lesson.color];

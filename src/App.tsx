@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { DesktopGate } from './components/DesktopGate';
 import { LocaleProvider } from './i18n/LocaleContext';
+import { DemoModeProvider } from './context/DemoModeContext';
 import type { AppView } from './components/AppTopNav';
 import { buildAdventureWorlds, getWorldStars } from './data/adventureWorlds';
 import { evaluateCulturalBadges } from './data/badges';
@@ -75,6 +76,7 @@ export function App() {
 
   return (
     <LocaleProvider>
+      <DemoModeProvider>
       <DesktopGate>
       {activeView === 'map' && (
         <WorldMapPage
@@ -129,6 +131,7 @@ export function App() {
         />
       )}
       </DesktopGate>
+      </DemoModeProvider>
     </LocaleProvider>
   );
 }

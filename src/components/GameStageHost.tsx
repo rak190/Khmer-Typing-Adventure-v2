@@ -56,8 +56,10 @@ import type {
 import { getWorldVisualTheme } from '../games/worldThemes';
 import { preloadWorldAssets } from '../games/spriteLoader';
 import { useLocale } from '../i18n/LocaleContext';
+import { useDemoMode } from '../context/DemoModeContext';
 import { AudioControl } from './AudioControl';
 import { LocaleToggle } from './LocaleToggle';
+import { DemoModeToggle } from './DemoModeToggle';
 
 export type GameStageHostProps = {
   worlds: CurriculumWorld[];
@@ -142,6 +144,7 @@ export const GameStageHost = forwardRef<GameStageHandle, GameStageHostProps>(
     ref,
   ) {
     const { locale, t } = useLocale();
+    const { demoMode } = useDemoMode();
     const [settingsOpen, setSettingsOpen] = useState(false);
     const settingsContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -630,6 +633,8 @@ export const GameStageHost = forwardRef<GameStageHandle, GameStageHostProps>(
                         <AudioControl />
                       </div>
 
+                      <DemoModeToggle />
+
                       {/* Game Override Selector */}
                       <div>
                         <label
@@ -684,7 +689,7 @@ export const GameStageHost = forwardRef<GameStageHandle, GameStageHostProps>(
                           >
                             {worlds.map((w) => {
                               const hasBadge = bossBadgeWorldIds.includes(w.id);
-                              const isUnlocked = unlockedWorldIds.includes(w.id);
+                              const isUnlocked = demoMode || unlockedWorldIds.includes(w.id);
                               return (
                                 <option key={w.id} value={w.id}>
                                   W{w.id}: {w.title}

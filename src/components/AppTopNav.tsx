@@ -1,4 +1,7 @@
-import { Award, BarChart3, Flame, Map, Sparkles, Star } from 'lucide-react';
+import { useState } from 'react';
+import { Award, BarChart3, Flame, Map, Settings, Sparkles, Star, X } from 'lucide-react';
+import { useDemoMode } from '../context/DemoModeContext';
+import { DemoModeToggle } from './DemoModeToggle';
 import { useLocale, type TranslationKey } from '../i18n/LocaleContext';
 import { AudioControl } from './AudioControl';
 import { LocaleToggle } from './LocaleToggle';
@@ -34,6 +37,8 @@ export function AppTopNav({
   totalBadgesCount,
 }: AppTopNavProps) {
   const { locale, t } = useLocale();
+  const { demoMode } = useDemoMode();
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800/90 bg-slate-950/95 px-5 py-2.5 backdrop-blur-md">
@@ -105,7 +110,51 @@ export function AppTopNav({
 
         <LocaleToggle />
         <AudioControl />
+        {demoMode && (
+          <span
+            data-testid="demo-badge"
+            className="rounded-lg border border-amber-400/60 bg-amber-400/15 px-2 py-1 text-[10px] font-extrabold tracking-wider text-amber-300"
+          >
+            DEMO
+          </span>
+        )}
+        <button
+          type="button"
+          data-testid="nav-settings-btn"
+          aria-label="Settings"
+          onClick={() => setSettingsOpen(true)}
+          className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 transition hover:border-amber-400/60 hover:text-amber-200"
+        >
+          <Settings className="h-4 w-4" />
+        </button>
       </div>
+
+      {settingsOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 backdrop-blur-sm"
+          data-testid="settings-modal"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setSettingsOpen(false);
+          }}
+        >
+          <div className="w-96 rounded-2xl border border-amber-400/45 bg-[#141833] p-4 text-slate-100 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-700/70 pb-2">
+              <span className="text-xs font-extrabold tracking-wider text-amber-300 uppercase">
+                Settings
+              </span>
+              <button
+                type="button"
+                aria-label="Close settings"
+                onClick={() => setSettingsOpen(false)}
+                className="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <DemoModeToggle />
+          </div>
+        </div>
+      )}
     </header>
   );
 }
