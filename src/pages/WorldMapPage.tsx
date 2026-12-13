@@ -20,6 +20,7 @@ import {
   type AdventureNodeId,
 } from '../data/adventureWorlds';
 import { getWorldBossArt } from '../data/bosses';
+import { getWorldBackdropUrl } from '../assets/assetManifest';
 import { lessonCurriculum } from '../data/lessonCurriculum';
 import { getWorldVisualTheme } from '../games/worldThemes';
 import { progressStore } from '../storage/progressStore';
@@ -189,14 +190,26 @@ export function WorldMapPage({
                 }`}
               >
                 <div
-                  className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold ${
-                    complete
-                      ? 'bg-emerald-500/25 text-emerald-300'
-                      : unlocked
-                        ? 'bg-amber-400/20 text-amber-300'
-                        : 'bg-slate-800 text-slate-500'
-                  }`}
+                  className="relative h-9 w-14 shrink-0 overflow-hidden rounded-lg border border-white/15"
+                  data-testid={`world-thumb-${world.id}`}
                 >
+                  <img
+                    src={getWorldBackdropUrl(world.id)}
+                    alt=""
+                    draggable={false}
+                    className={`h-full w-full object-cover object-bottom ${
+                      unlocked ? '' : 'opacity-40 grayscale'
+                    }`}
+                  />
+                  <div
+                    className={`absolute inset-0 flex items-center justify-center bg-slate-950/35 text-xs font-bold ${
+                      complete
+                        ? 'text-emerald-300'
+                        : unlocked
+                          ? 'text-amber-200'
+                          : 'text-slate-300'
+                    }`}
+                  >
                   {complete ? (
                     <CheckCircle2 className="h-4 w-4" />
                   ) : unlocked ? (
@@ -204,6 +217,7 @@ export function WorldMapPage({
                   ) : (
                     <Lock className="h-3.5 w-3.5" />
                   )}
+                  </div>
                 </div>
                 <div>
                   <div className="text-xs font-bold leading-tight">
@@ -259,6 +273,17 @@ export function WorldMapPage({
             background: `linear-gradient(180deg, ${worldTheme.skyTop} 0%, ${worldTheme.skyMid} 58%, ${worldTheme.groundBottom} 100%)`,
           }}
         >
+          <img
+            src={getWorldBackdropUrl(selectedWorld.id)}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            data-testid="world-map-backdrop"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-bottom"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0b0e24]/65 via-[#101432]/40 to-[#090c1e]/80" />
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(9,12,30,0.65)_100%)]" />
+
           {/* World Header Overlay (Top-Left of Map) */}
           <div className="pointer-events-none absolute top-3 left-5 z-10 max-w-md rounded-2xl border border-white/10 bg-slate-950/70 px-4 py-2 backdrop-blur-md">
             <div className="flex items-center gap-2">
@@ -288,7 +313,7 @@ export function WorldMapPage({
           <svg
             viewBox="310 110 1370 720"
             preserveAspectRatio="xMidYMid meet"
-            className="h-full w-full"
+            className="relative z-[1] h-full w-full"
             data-testid="adventure-map-svg"
             aria-label={`World ${selectedWorld.id} ${selectedWorld.title} Adventure Map`}
           >
@@ -302,28 +327,6 @@ export function WorldMapPage({
               </filter>
             </defs>
 
-            {/* Illustrated Cambodian Horizon & Angkor Silhouette */}
-            <path
-              d="M 280 830 L 280 560 Q 520 470 760 540 T 1260 510 T 1710 470 L 1710 830 Z"
-              fill={worldTheme.silhouetteFar}
-              opacity="0.7"
-            />
-            <path
-              d="M 280 830 L 280 680 Q 640 610 980 690 T 1710 640 L 1710 830 Z"
-              fill={worldTheme.silhouetteNear}
-              opacity="0.85"
-            />
-            {/* Decorative Angkor Spire Silhouette */}
-            <polygon
-              points="1510,490 1565,330 1620,490"
-              fill={worldTheme.silhouetteNear}
-              opacity="0.6"
-            />
-            <polygon
-              points="940,540 985,420 1030,540"
-              fill={worldTheme.silhouetteFar}
-              opacity="0.65"
-            />
 
             {/* Winding Glowing Trail connecting L1 -> L8 -> Boss */}
             <path
