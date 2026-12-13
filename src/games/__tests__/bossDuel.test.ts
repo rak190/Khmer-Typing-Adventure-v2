@@ -21,6 +21,7 @@ function makeBossSnapshot(overrides?: Partial<GameSnapshot>): GameSnapshot {
     activeLabel: 'សាលា',
     activeCluster: 'សា',
     upcomingLabels: ['កាក', 'ដាក'],
+    upcomingKeyLabels: ['ស', 'ា', 'ល', 'ា'],
     itemIndex: 0,
     totalItems: 10,
     stepIndex: 0,

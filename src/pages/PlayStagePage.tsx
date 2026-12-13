@@ -25,6 +25,7 @@ import type {
   GameStageHandle,
   StruggleKeySummary,
 } from '../games/types';
+import { buildUpcomingKeyLabels } from '../games/keyLabels';
 import { GameStageHost } from '../components/GameStageHost';
 import {
   HOME_ROW_CHECK_STORAGE_KEY,
@@ -188,6 +189,20 @@ export function PlayStagePage({
     return [...remainingClusters, ...nextItems].slice(0, 6);
   }, [currentFlatEntry?.clusterIndex, itemIndex, stage.items, stage.practiceMode, typingPlan.clusters]);
 
+  // Exact per-keystroke glyph queue (index 0 = key to press now) for Angkor Runner props
+  const upcomingKeyLabels = useMemo(
+    () =>
+      buildUpcomingKeyLabels(
+        stage.items,
+        itemIndex,
+        flatStepIndex,
+        typingPlan,
+        stage.practiceMode ?? 'unicode-output',
+        Boolean(customSession),
+      ),
+    [customSession, flatStepIndex, itemIndex, stage.items, stage.practiceMode, typingPlan],
+  );
+
   // Accuracy is strictly per keystroke attempt (1 per valid keystroke, even for 2-codepoint NiDA keys),
   // while CPM uses actual Unicode characters typed (`correctCount`).
   const totalAttempts = correctKeystrokes + mistakeCount;
@@ -223,6 +238,7 @@ export function PlayStagePage({
       activeLabel,
       activeCluster: activeClusterObj?.cluster ?? activeLabel,
       upcomingLabels,
+      upcomingKeyLabels,
       itemIndex,
       totalItems: stage.items.length,
       stepIndex: flatStepIndex,
@@ -249,6 +265,7 @@ export function PlayStagePage({
       stageIndex,
       typingPlan.flatSteps.length,
       upcomingLabels,
+      upcomingKeyLabels,
       world.id,
     ],
   );
@@ -476,6 +493,14 @@ export function PlayStagePage({
         ...gameSnapshot,
         combo: nextCombo,
         stepIndex: nextStepIdx,
+        upcomingKeyLabels: buildUpcomingKeyLabels(
+          stage.items,
+          itemIndex,
+          nextStepIdx,
+          typingPlan,
+          stage.practiceMode ?? 'unicode-output',
+          Boolean(customSession),
+        ),
       };
 
       // Dispatch key-hit synchronously to 2D Canvas (<16ms latency)
@@ -547,6 +572,14 @@ export function PlayStagePage({
             totalStepsInItem: nextPlan.flatSteps.length,
             activeLabel: nextItemLabel,
             activeCluster: nextPlan.clusters[0]?.cluster ?? nextItemLabel,
+            upcomingKeyLabels: buildUpcomingKeyLabels(
+              stage.items,
+              nextItemIdx,
+              0,
+              nextPlan,
+              stage.practiceMode ?? 'unicode-output',
+              Boolean(customSession),
+            ),
           },
         );
 

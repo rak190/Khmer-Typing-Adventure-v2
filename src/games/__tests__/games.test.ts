@@ -19,6 +19,7 @@ const sampleSnapshot: GameSnapshot = {
   activeLabel: 'សាលា',
   activeCluster: 'សា',
   upcomingLabels: ['កាក', 'ដាក', 'ទឹក'],
+  upcomingKeyLabels: ['ស', 'ា', 'ល', 'ា', 'ក', 'ា', 'ក', '␣'],
   itemIndex: 0,
   totalItems: 8,
   stepIndex: 0,

@@ -47,6 +47,8 @@ export type GameSnapshot = {
   activeLabel: string;
   activeCluster: string;
   upcomingLabels: string[];
+  /** Exact target glyph for each upcoming keystroke (index 0 = the key to press now). */
+  upcomingKeyLabels: string[];
   itemIndex: number;
   totalItems: number;
   stepIndex: number;
