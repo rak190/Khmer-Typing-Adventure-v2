@@ -1,0 +1,10 @@
+# Project Rules: Khmer Typing Adventure v2 (Desktop-Only 2D)
+
+- **Target Platform**: Desktop & Laptop ONLY (min-width 1024px, physical keyboard required). Show a friendly "Please open on a Desktop or Laptop with a keyboard" gate on viewports < 1024px.
+- **Tech Stack**: Vite + React 19 + TypeScript + Tailwind CSS + Framer Motion + HTML5 2D Canvas + Web Audio API.
+- **STRICT BAN**: Do NOT install or use Three.js, React Three Fiber, Rapier, or any 3D WebGL libraries. Keep all gameplay ultra-snappy 2D Canvas/SVG at 60fps.
+- **Single Source of Truth**: Preserve `src/data/lessonCurriculum.ts` (6 Worlds, 54 Levels, 162 Stages) and `src/data/keyboardMap.ts` verbatim. Do not alter the lesson order or Khmer pedagogy.
+- **Khmer Input Fidelity**: Always use `KeyboardEvent.code` for virtual NiDA physical-key mapping so students can type Khmer immediately without changing their OS keyboard layout (plus an optional toggle for Native OS Khmer IME).
+- **Speed Metric**: Always use **CPM (Characters Per Minute)** and **Accuracy %** (matching `lessonCurriculum.ts` gates), never English-only WPM.
+- **Typography**: Load Google Fonts `Kantumruy Pro` and `Noto Sans Khmer` with generous line-height (`leading-loose`) so stacked Coeng subscripts and upper/lower diacritics never clip.
+- **Storage**: Use `localStorage` with a clean repository interface (`ProgressStore`) so Firebase Auth/Firestore can be plugged in later without rewriting game logic.
