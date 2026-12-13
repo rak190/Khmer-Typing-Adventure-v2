@@ -1,5 +1,5 @@
 import { getWorldBackdropUrl, heroSprites } from '../assets/assetManifest';
-import { getWorldBossArt, worldBosses } from '../data/bosses';
+import { getWorldBossArt } from '../data/bosses';
 
 type SpriteEntry = {
   img: HTMLImageElement;
@@ -60,27 +60,53 @@ export function getCachedSprite(src: string | null | undefined): HTMLImageElemen
   return null;
 }
 
-let allBossesPreloaded = false;
+let idlePreloadScheduled = false;
 
 /**
- * Preloads all 6 World Guardian Boss PNGs once so switching Worlds shows zero flicker.
+ * Lazily preloads remaining Worlds (outside the active World) during browser idle time
+ * so initial page load and typing input stay snappy.
  */
-export function preloadAllBossSprites(): void {
-  if (allBossesPreloaded) return;
-  allBossesPreloaded = true;
-  for (const boss of Object.values(worldBosses)) {
-    getCachedSprite(boss.image);
-  }
+export function scheduleIdlePreloadRemainingWorlds(activeWorldId: number): void {
+  if (idlePreloadScheduled || typeof window === 'undefined') return;
+  idlePreloadScheduled = true;
+
+  const remainingWorldIds = [1, 2, 3, 4, 5, 6].filter((id) => id !== activeWorldId);
+  let idx = 0;
+
+  const loadNext = () => {
+    if (idx >= remainingWorldIds.length) return;
+    const wid = remainingWorldIds[idx++];
+    getCachedSprite(getWorldBackdropUrl(wid));
+    getCachedSprite(getWorldBossArt(wid).image);
+
+    if (idx < remainingWorldIds.length) {
+      scheduleIdle(loadNext);
+    }
+  };
+
+  const scheduleIdle = (cb: () => void) => {
+    const win = window as Window & {
+      requestIdleCallback?: (fn: () => void, opts?: { timeout: number }) => number;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      win.requestIdleCallback(cb, { timeout: 2500 });
+    } else {
+      window.setTimeout(cb, 1200);
+    }
+  };
+
+  scheduleIdle(loadNext);
 }
 
 /**
- * Proactively preloads the active World's backdrop, Hero sprite, and all 6 Boss sprites.
+ * Proactively preloads ONLY the active World's backdrop, Hero sprite, and active Boss sprite
+ * immediately, then schedules remaining Worlds lazily during idle time.
  */
 export function preloadWorldAssets(worldId: number): void {
-  getCachedSprite(getWorldBackdropUrl(worldId));
   getCachedSprite(heroSprites.angkorHero);
+  getCachedSprite(getWorldBackdropUrl(worldId));
   getCachedSprite(getWorldBossArt(worldId).image);
-  preloadAllBossSprites();
+  scheduleIdlePreloadRemainingWorlds(worldId);
 }
 
 export type CoverBottomRect = {

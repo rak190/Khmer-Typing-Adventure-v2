@@ -1,10 +1,10 @@
-import world1AngkorCourtyard from './worlds/world-angkor-courtyard.jpeg';
-import world2RiverRuins from './worlds/world2-river-ruins.jpeg';
-import world3SkyPagoda from './worlds/world3-sky-pagoda.jpeg';
-import world4GoldenLibrary from './worlds/world4-golden-library.jpeg';
-import world5ShadowVolcano from './worlds/world5-shadow-volcano.jpeg';
-import world6RoyalAngkor from './worlds/world6-royal-angkor.jpeg';
-import angkorHeroSprite from './hero/angkor-hero.png';
+import world1AngkorCourtyard from './worlds/world-angkor-courtyard.webp';
+import world2RiverRuins from './worlds/world2-river-ruins.webp';
+import world3SkyPagoda from './worlds/world3-sky-pagoda.webp';
+import world4GoldenLibrary from './worlds/world4-golden-library.webp';
+import world5ShadowVolcano from './worlds/world5-shadow-volcano.webp';
+import world6RoyalAngkor from './worlds/world6-royal-angkor.webp';
+import angkorHeroSprite from './hero/angkor-hero.webp';
 
 export const mapImages = {
   world1: world1AngkorCourtyard,

@@ -26,6 +26,10 @@ import type {
   StruggleKeySummary,
 } from '../games/types';
 import { GameStageHost } from '../components/GameStageHost';
+import {
+  HOME_ROW_CHECK_STORAGE_KEY,
+  HomeRowCheckOverlay,
+} from '../components/HomeRowCheckOverlay';
 import { PromptStrip } from '../components/PromptStrip';
 import { NidaKeyboard, type KeyFeedback } from '../components/NidaKeyboard';
 import type { PlayTarget } from './WorldMapPage';
@@ -68,6 +72,13 @@ export function PlayStagePage({
     try {
       const saved = window.localStorage.getItem('kta_v2_show_hands');
       return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [homeRowChecked, setHomeRowChecked] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(HOME_ROW_CHECK_STORAGE_KEY) === 'true';
     } catch {
       return true;
     }
@@ -818,12 +829,19 @@ export function PlayStagePage({
     ],
   );
 
+  const showHomeRowCheck =
+    !customSession && stage.id === 'w1-l1-s1' && !homeRowChecked && !stageComplete;
+
   const { pressedCodes, modifiers, emitNativeImeText } = useNidaInputEngine({
     mode: inputMode,
-    enabled: !stageComplete && !playerDefeated,
+    enabled: !stageComplete && !playerDefeated && !showHomeRowCheck,
     expectedChar: expectedStep?.output,
     onKeyInput: handleKeyInput,
   });
+
+  const handleDismissHomeRowCheck = useCallback(() => {
+    setHomeRowChecked(true);
+  }, []);
 
   const handleToggleShowHands = useCallback(() => {
     setShowHands((prev) => {
@@ -976,6 +994,14 @@ export function PlayStagePage({
           showHands={showHands}
         />
       </div>
+
+      {/* First-Time Home-Row F/J Tactile Bump Check on World 1 Level 1 Stage 1 */}
+      {showHomeRowCheck && (
+        <HomeRowCheckOverlay
+          onComplete={handleDismissHomeRowCheck}
+          onSkip={handleDismissHomeRowCheck}
+        />
+      )}
     </main>
   );
 }

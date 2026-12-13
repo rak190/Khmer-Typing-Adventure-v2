@@ -7,6 +7,7 @@ import {
 import {
   computeCoverBottomRect,
   isRenderableSprite,
+  preloadWorldAssets,
 } from '../spriteLoader';
 import type { GameSnapshot } from '../types';
 import { getWorldVisualTheme, WORLD_VISUAL_THEMES } from '../worldThemes';
@@ -130,5 +131,9 @@ describe('spriteLoader cover-fit & placeholder guard', () => {
       expect(rect.width).toBeGreaterThanOrEqual(vp.w);
       expect(rect.height).toBeGreaterThanOrEqual(vp.h);
     }
+  });
+
+  it('preloads active world assets and schedules idle preloading without throwing in Node', () => {
+    expect(() => preloadWorldAssets(1)).not.toThrow();
   });
 });

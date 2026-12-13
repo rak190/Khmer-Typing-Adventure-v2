@@ -1,9 +1,9 @@
-import templeJungleBoss from '../assets/bosses/boss-temple-jungle.png';
-import riverRuinsBoss from '../assets/bosses/boss-river-ruins.png';
-import skyPagodaBoss from '../assets/bosses/boss-sky-pagoda.png';
-import goldenLibraryBoss from '../assets/bosses/boss-golden-library.png';
-import shadowVolcanoBoss from '../assets/bosses/boss-shadow-volcano.png';
-import royalAngkorBoss from '../assets/bosses/boss-royal-angkor.png';
+import templeJungleBoss from '../assets/bosses/boss-temple-jungle.webp';
+import riverRuinsBoss from '../assets/bosses/boss-river-ruins.webp';
+import skyPagodaBoss from '../assets/bosses/boss-sky-pagoda.webp';
+import goldenLibraryBoss from '../assets/bosses/boss-golden-library.webp';
+import shadowVolcanoBoss from '../assets/bosses/boss-shadow-volcano.webp';
+import royalAngkorBoss from '../assets/bosses/boss-royal-angkor.webp';
 
 export type WorldBossArt = {
   worldId: number;

@@ -4,10 +4,15 @@ import {
   Flame,
   Gauge,
   Keyboard,
+  Printer,
+  Star,
   Target,
   TrendingUp,
+  Trophy,
+  User,
   Zap,
 } from 'lucide-react';
+import { buildAdventureWorlds, isWorldComplete } from '../data/adventureWorlds';
 import { khmerKeyboardRows, type KhmerKeyboardKey } from '../data/keyboardMap';
 import {
   generateWeakKeysDrill,
@@ -20,6 +25,9 @@ import {
 } from '../engine/trmAnalytics';
 import { AppTopNav, type AppView } from '../components/AppTopNav';
 import { useLocale } from '../i18n/LocaleContext';
+import { progressStore } from '../storage/progressStore';
+
+const STUDENT_NAME_STORAGE_KEY = 'kta_v2_student_name';
 
 export type CustomTypingSession = {
   mode: 'weak-drill' | 'arena';
@@ -90,6 +98,36 @@ export function ReportCardPage({
   const data = useMemo(() => trmAnalytics.load(), []);
   const [layerFilter, setLayerFilter] = useState<'all' | TrmLayer>('all');
   const [inspectedStat, setInspectedStat] = useState<TrmKeyStat | null>(null);
+  const [studentName, setStudentName] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem(STUDENT_NAME_STORAGE_KEY) || 'Student';
+    } catch {
+      return 'Student';
+    }
+  });
+
+  const handleStudentNameChange = (name: string) => {
+    setStudentName(name);
+    try {
+      window.localStorage.setItem(STUDENT_NAME_STORAGE_KEY, name);
+    } catch {
+      // ignore
+    }
+  };
+
+  const progressionSummary = useMemo(() => {
+    const lessonRecords = progressStore.getLessonProgressRecords();
+    const bossBadgeSet = new Set(progressStore.getBossBadges().map((b) => b.worldId));
+    const worlds = buildAdventureWorlds(lessonRecords);
+    const worldsCompleted = worlds.filter(
+      (w) => isWorldComplete(w) || bossBadgeSet.has(w.id),
+    ).length;
+    const levelsCleared = worlds.reduce(
+      (sum, w) => sum + w.normalCompleted + (w.bossCompleted ? 1 : 0),
+      0,
+    );
+    return { worldsCompleted, levelsCleared };
+  }, []);
 
   const allStats = Object.values(data.keyStats);
   const totalKeystrokes = allStats.reduce((sum, s) => sum + s.hits + s.errors, 0);
@@ -173,64 +211,138 @@ export function ReportCardPage({
   });
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
-      <AppTopNav
-        activeView="report"
-        onNavigate={onNavigate}
-        totalStars={totalStars}
-        maxStars={maxStars}
-        unlockedBadgesCount={unlockedBadgesCount}
-        totalBadgesCount={totalBadgesCount}
-      />
+    <div className="print-surface flex h-screen w-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
+      <div className="no-print">
+        <AppTopNav
+          activeView="report"
+          onNavigate={onNavigate}
+          totalStars={totalStars}
+          maxStars={maxStars}
+          unlockedBadgesCount={unlockedBadgesCount}
+          totalBadgesCount={totalBadgesCount}
+        />
+      </div>
 
-      <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-4">
+      <main className="print-surface flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-4">
+        {/* Teacher Report Header: Editable Student Name + Worlds/Stars + Print/Save PDF */}
+        <section
+          className="print-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/85 px-4 py-3"
+          data-testid="teacher-report-header"
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <div className="no-print flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
+                <User className="h-4 w-4" />
+              </div>
+              <div>
+                <label
+                  htmlFor="student-name-input"
+                  className="print-text-muted block text-[10px] font-bold uppercase tracking-wider text-slate-400"
+                >
+                  {locale === 'km' ? 'ឈ្មោះសិស្ស / Student Name' : 'Student Name'}
+                </label>
+                <input
+                  id="student-name-input"
+                  data-testid="student-name-input"
+                  type="text"
+                  value={studentName}
+                  onChange={(e) => handleStudentNameChange(e.target.value)}
+                  placeholder="Enter student name..."
+                  className="print-text-dark mt-0.5 w-48 rounded-lg border border-slate-700 bg-slate-950/90 px-2.5 py-1 text-sm font-bold text-white outline-none focus:border-amber-400 print:border-0 print:bg-transparent print:px-0"
+                />
+              </div>
+            </div>
+
+            <div className="h-8 w-px bg-slate-800 print:bg-slate-300" />
+
+            <div className="flex items-center gap-4 text-xs">
+              <div className="flex items-center gap-1.5">
+                <Trophy className="h-4 w-4 text-emerald-400 print:text-emerald-700" />
+                <span className="print-text-muted text-slate-400">
+                  {locale === 'km' ? 'ពិភព៖' : 'Worlds:'}
+                </span>
+                <strong className="print-text-dark text-white" data-testid="report-worlds-completed">
+                  {progressionSummary.worldsCompleted} / 6
+                </strong>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Star className="h-4 w-4 fill-amber-400 text-amber-300 print:text-amber-600" />
+                <span className="print-text-muted text-slate-400">
+                  {locale === 'km' ? 'ផ្កាយ៖' : 'Stars:'}
+                </span>
+                <strong className="print-text-dark text-amber-300 print:text-slate-900" data-testid="report-stars-earned">
+                  {totalStars} / {maxStars}
+                </strong>
+              </div>
+              <div className="hidden text-slate-400 sm:block print:block print:text-slate-600">
+                Levels: <strong className="print-text-dark text-slate-200">{progressionSummary.levelsCleared} / 54</strong>
+              </div>
+              <div className="print-only-block hidden text-[11px] text-slate-500">
+                Date: {new Date().toLocaleDateString()}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            data-testid="print-report-btn"
+            onClick={() => window.print()}
+            className="no-print flex items-center gap-2 rounded-xl border border-sky-400/50 bg-sky-500/20 px-4 py-2 text-xs font-bold text-sky-200 transition hover:bg-sky-500/30"
+          >
+            <Printer className="h-4 w-4" />
+            <span>
+              {locale === 'km' ? 'បោះពុម្ព / រក្សាទុក PDF' : 'Print / Save PDF Report'}
+            </span>
+          </button>
+        </section>
+
         {/* Top KPI Summary Row */}
         <div className="grid grid-cols-4 gap-3">
-          <div className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-3">
+          <div className="print-surface flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/15 text-sky-300">
               <Gauge className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-[11px] uppercase tracking-wider text-slate-400">
+              <div className="print-text-muted text-[11px] uppercase tracking-wider text-slate-400">
                 {t('avgSpeed')}
               </div>
-              <div className="text-xl font-bold text-white">{avgCpm} CPM</div>
+              <div className="print-text-dark text-xl font-bold text-white">{avgCpm} CPM</div>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-3">
+          <div className="print-surface flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300">
               <Target className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-[11px] uppercase tracking-wider text-slate-400">
+              <div className="print-text-muted text-[11px] uppercase tracking-wider text-slate-400">
                 {t('avgAccuracy')}
               </div>
-              <div className="text-xl font-bold text-emerald-300">{avgAcc}%</div>
+              <div className="print-text-dark text-xl font-bold text-emerald-300">{avgAcc}%</div>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-3">
+          <div className="print-surface flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300">
               <Activity className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-[11px] uppercase tracking-wider text-slate-400">
+              <div className="print-text-muted text-[11px] uppercase tracking-wider text-slate-400">
                 {t('trmKeystrokes')}
               </div>
-              <div className="text-xl font-bold text-white">{totalKeystrokes}</div>
+              <div className="print-text-dark text-xl font-bold text-white">{totalKeystrokes}</div>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-3">
+          <div className="print-surface flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
               <Flame className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-[11px] uppercase tracking-wider text-slate-400">
+              <div className="print-text-muted text-[11px] uppercase tracking-wider text-slate-400">
                 {t('bestCombo')}
               </div>
-              <div className="text-xl font-bold text-amber-300">
+              <div className="print-text-dark text-xl font-bold text-amber-300">
                 {data.maxComboAchieved}x
               </div>
             </div>
@@ -239,27 +351,27 @@ export function ReportCardPage({
 
         {/* Middle: Interactive NiDA Keyboard Heatmap */}
         <section
-          className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4"
+          className="print-surface rounded-2xl border border-slate-800 bg-slate-900/80 p-4"
           data-testid="trm-keyboard-heatmap"
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Keyboard className="h-4 w-4 text-amber-300" />
               <h2
-                className={`text-sm font-bold text-white ${
+                className={`print-text-dark text-sm font-bold text-white ${
                   locale === 'km' ? 'font-khmer leading-normal' : ''
                 }`}
               >
                 {t('heatmapTitle')}
               </h2>
-              <span className="font-khmer text-xs text-slate-400">
+              <span className="font-khmer print-text-muted text-xs text-slate-400">
                 {t('heatmapSubtitle')}
               </span>
             </div>
 
             {/* Layer Filter Tabs + Legend */}
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950 p-0.5 text-xs">
+              <div className="no-print flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950 p-0.5 text-xs">
                 {LAYER_FILTERS.map((lf) => (
                   <button
                     key={lf.id}
@@ -383,26 +495,26 @@ export function ReportCardPage({
         <div className="grid min-h-[210px] flex-1 grid-cols-2 gap-3">
           {/* Top 5 Weakest Khmer Keys/Clusters */}
           <section
-            className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/80 p-4"
+            className="print-surface flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/80 p-4"
             data-testid="top-weak-keys"
           >
             <div>
               <div className="mb-2.5 flex items-center justify-between">
                 <div>
                   <h3
-                    className={`text-sm font-bold text-white ${
+                    className={`print-text-dark text-sm font-bold text-white ${
                       locale === 'km' ? 'font-khmer leading-normal' : ''
                     }`}
                   >
                     {t('topWeakTitle')}
                   </h3>
-                  <p className="text-xs text-slate-400">{t('topWeakSubtitle')}</p>
+                  <p className="print-text-muted text-xs text-slate-400">{t('topWeakSubtitle')}</p>
                 </div>
                 <button
                   type="button"
                   data-testid="practice-weak-keys-btn"
                   onClick={handleLaunchWeakDrill}
-                  className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 transition hover:brightness-110"
+                  className="no-print flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 transition hover:brightness-110"
                 >
                   <Zap className="h-3.5 w-3.5 fill-slate-950" />
                   <span className={locale === 'km' ? 'font-khmer leading-normal' : ''}>
@@ -412,29 +524,55 @@ export function ReportCardPage({
               </div>
 
               {weakKeys.length > 0 ? (
-                <div className="grid grid-cols-5 gap-2">
-                  {weakKeys.map((stat) => {
-                    const tier = getHeatmapTier(stat);
-                    return (
-                      <div
-                        key={stat.id}
-                        className={`flex flex-col items-center rounded-xl border p-2 text-center ${TIER_STYLES[tier]}`}
-                      >
-                        <span className="font-khmer text-2xl font-bold leading-loose">
-                          {stat.glyph}
-                        </span>
-                        <span className="rounded bg-slate-950/60 px-1.5 py-0.5 font-mono text-[10px]">
-                          {stat.keyHint}
-                        </span>
-                        <span className="mt-1 text-[10px] font-semibold">
-                          {stat.avgLatencyMs}ms · {Math.round(stat.errorRate * 100)}% err
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                <>
+                  <div className="grid grid-cols-5 gap-2 print:hidden">
+                    {weakKeys.map((stat) => {
+                      const tier = getHeatmapTier(stat);
+                      return (
+                        <div
+                          key={stat.id}
+                          className={`flex flex-col items-center rounded-xl border p-2 text-center ${TIER_STYLES[tier]}`}
+                        >
+                          <span className="font-khmer text-2xl font-bold leading-loose">
+                            {stat.glyph}
+                          </span>
+                          <span className="rounded bg-slate-950/60 px-1.5 py-0.5 font-mono text-[10px]">
+                            {stat.keyHint}
+                          </span>
+                          <span className="mt-1 text-[10px] font-semibold">
+                            {stat.avgLatencyMs}ms · {Math.round(stat.errorRate * 100)}% err
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Clean Printable Table for PDF/Paper */}
+                  <table className="print-only-block hidden w-full border-collapse text-left text-xs text-slate-900">
+                    <thead>
+                      <tr className="border-b border-slate-300 text-[10px] uppercase text-slate-600">
+                        <th className="py-1 pr-3">Glyph</th>
+                        <th className="py-1 pr-3">Key Hint</th>
+                        <th className="py-1 pr-3">Layer</th>
+                        <th className="py-1 pr-3">Avg Latency</th>
+                        <th className="py-1">Error Rate</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {weakKeys.map((stat) => (
+                        <tr key={`print-${stat.id}`} className="border-b border-slate-200">
+                          <td className="font-khmer py-1 pr-3 text-base font-bold">{stat.glyph}</td>
+                          <td className="py-1 pr-3 font-mono">{stat.keyHint}</td>
+                          <td className="py-1 pr-3 uppercase">{stat.layer}</td>
+                          <td className="py-1 pr-3">{stat.avgLatencyMs} ms</td>
+                          <td className="py-1">{Math.round(stat.errorRate * 100)}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-700 bg-slate-950/50 p-4 text-center text-xs text-slate-400">
+                <div className="print-text-muted rounded-xl border border-dashed border-slate-700 bg-slate-950/50 p-4 text-center text-xs text-slate-400">
                   Complete a stage or click <strong>Practice My Weak Keys (60s)</strong> to start collecting Mario-style TRM keystroke telemetry!
                 </div>
               )}
@@ -443,14 +581,14 @@ export function ReportCardPage({
 
           {/* CPM & Accuracy Trend Chart */}
           <section
-            className="flex flex-col rounded-2xl border border-slate-800 bg-slate-900/80 p-4"
+            className="print-surface flex flex-col rounded-2xl border border-slate-800 bg-slate-900/80 p-4"
             data-testid="cpm-accuracy-chart"
           >
             <div className="mb-2 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <TrendingUp className="h-4 w-4 text-sky-400" />
                 <h3
-                  className={`text-sm font-bold text-white ${
+                  className={`print-text-dark text-sm font-bold text-white ${
                     locale === 'km' ? 'font-khmer leading-normal' : ''
                   }`}
                 >
