@@ -35,7 +35,7 @@ describe('gameRegistry', () => {
     expect(resolveGameModeForStage('warmup', 'auto')).toBe('lotus-hop');
     expect(resolveGameModeForStage('pattern', 'auto')).toBe('floating-lanterns');
     expect(resolveGameModeForStage('word', 'auto')).toBe('angkor-runner');
-    expect(resolveGameModeForStage('phrase', 'auto')).toBe('angkor-runner');
+    expect(resolveGameModeForStage('phrase', 'auto')).toBe('tuktuk-express');
     expect(resolveGameModeForStage('boss', 'auto')).toBe('boss-duel');
     expect(resolveGameModeForStage('sentence', 'auto')).toBe('tuktuk-express');
   });

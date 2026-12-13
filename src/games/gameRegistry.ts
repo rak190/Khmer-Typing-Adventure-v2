@@ -30,13 +30,13 @@ export const GAME_MODES: readonly GameModeMeta[] = [
     id: 'angkor-runner',
     titleEn: 'Angkor Runner',
     titleKh: 'អ្នករត់ប្រាសាទអង្គរ',
-    badge: 'Word / Phrase',
+    badge: 'Word',
   },
   {
     id: 'tuktuk-express',
     titleEn: 'Tuk-Tuk Express',
     titleKh: 'រ៉ឺម៉កតុកតុករហ័ស',
-    badge: 'Sentence',
+    badge: 'Phrase / Sentence',
   },
   {
     id: 'boss-duel',
@@ -59,12 +59,12 @@ export function resolveGameModeForStage(
       return 'lotus-hop';
     case 'pattern':
       return 'floating-lanterns';
+    case 'phrase':
     case 'sentence':
       return 'tuktuk-express';
     case 'boss':
       return 'boss-duel';
     case 'word':
-    case 'phrase':
     default:
       return 'angkor-runner';
   }
