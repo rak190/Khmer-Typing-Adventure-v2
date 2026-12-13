@@ -6,15 +6,27 @@ import {
 } from '../data/keyboardMap';
 import type { KeystrokeStep } from '../engine/khmerSyllableCoach';
 import type { ModifierState } from '../engine/nidaInputEngine';
-import { DualHandGuide, type ActiveFingerSpec } from './DualHandGuide';
+import {
+  ForegroundHandsOverlay,
+  type ActiveFingerSpec,
+} from './DualHandGuide';
 
-const FINGER_ZONE_STYLES: Record<KhmerKey['finger'], string> = {
-  pinky: 'border-pink-500/35 bg-pink-950/30',
-  ring: 'border-amber-500/35 bg-amber-950/30',
-  middle: 'border-emerald-500/35 bg-emerald-950/30',
-  index: 'border-sky-500/35 bg-sky-950/30',
-  thumb: 'border-violet-500/35 bg-violet-950/30',
+// Bright, student-friendly pastel finger zones matching the reference mockup
+const PASTEL_FINGER_ZONE_STYLES: Record<KhmerKey['finger'], string> = {
+  pinky:
+    'bg-[#72d6be] border-[#4db89f] border-b-[#36917c] text-[#0f172a]',
+  ring:
+    'bg-[#f6c95b] border-[#dba938] border-b-[#b88921] text-[#0f172a]',
+  middle:
+    'bg-[#f57c6e] border-[#d95b4d] border-b-[#b54236] text-[#0f172a]',
+  index:
+    'bg-[#6aa8f8] border-[#4b89db] border-b-[#326ab8] text-[#0f172a]',
+  thumb:
+    'bg-[#6ec6b8] border-[#4ea698] border-b-[#38877b] text-[#0f172a]',
 };
+
+const ACTION_KEY_STYLE =
+  'bg-[#63aba4] border-[#498e87] border-b-[#35706a] text-[#0f172a]';
 
 function getKeyFlexGrow(key: KhmerKeyboardKey): number {
   switch (key.code) {
@@ -55,6 +67,7 @@ export type NidaKeyboardProps = {
   pressedCodes: ReadonlySet<string>;
   modifiers: ModifierState;
   lastFeedback: KeyFeedback;
+  showHands?: boolean;
 };
 
 export function NidaKeyboard({
@@ -62,6 +75,7 @@ export function NidaKeyboard({
   pressedCodes,
   modifiers,
   lastFeedback,
+  showHands = true,
 }: NidaKeyboardProps) {
   const activeFinger: ActiveFingerSpec | null = expectedStep
     ? {
@@ -82,21 +96,16 @@ export function NidaKeyboard({
 
   return (
     <section
-      className="flex h-[34%] w-full items-center justify-center gap-4 overflow-hidden bg-slate-950 px-4 py-2"
+      className="relative flex min-h-0 flex-1 w-full items-center justify-center overflow-hidden px-4 pt-1.5 pb-2"
       aria-label="Virtual NiDA Physical Keyboard"
     >
-      {/* Left Hand Finger Guide */}
-      <div className="hidden shrink-0 lg:flex">
-        <DualHandGuide side="left" active={activeFinger} />
-      </div>
-
-      {/* Full 5-Row NiDA Physical Keyboard */}
+      {/* Full 5-Row Pastel NiDA Physical Keyboard */}
       <div
-        className="flex h-full w-full max-w-[920px] flex-col justify-between gap-1 rounded-2xl border border-slate-800/90 bg-slate-900/80 p-2 shadow-inner"
+        className="relative flex h-full max-h-[266px] xl:max-h-[304px] w-full max-w-[880px] flex-col justify-between gap-1 rounded-2xl border border-indigo-400/20 bg-[#0d1024]/90 p-2 shadow-[0_12px_34px_rgba(0,0,0,0.55)]"
         data-testid="nida-keyboard"
       >
         {khmerKeyboardRows.map((row, rowIdx) => (
-          <div key={rowIdx} className="flex flex-1 items-stretch gap-1">
+          <div key={rowIdx} className="flex min-h-0 flex-1 items-stretch gap-1">
             {row.map((key) => {
               const isTargetKey = expectedStep?.code === key.code;
               const isTargetShift =
@@ -110,38 +119,45 @@ export function NidaKeyboard({
               const showBump = hasTactileBump(key.code);
 
               let stateClasses = isActionOnly
-                ? 'border-slate-700/70 bg-slate-800/70 text-slate-400'
-                : `${FINGER_ZONE_STYLES[key.finger]} text-slate-100`;
+                ? ACTION_KEY_STYLE
+                : PASTEL_FINGER_ZONE_STYLES[key.finger];
 
               if (isTargetKey) {
                 stateClasses =
-                  'border-amber-300 bg-amber-400/25 text-white ring-2 ring-amber-400/90 shadow-lg shadow-amber-500/25 -translate-y-0.5';
-              } else if (isTargetShift || isTargetAltGr) {
+                  'bg-[#d8fdff] border-[#38f2ff] border-b-[#08bcd4] text-[#042f3e] ring-2 ring-[#38f2ff] shadow-[0_0_22px_rgba(56,242,255,0.95)] -translate-y-0.5 z-10';
+              } else if (isTargetShift) {
                 stateClasses =
-                  'border-sky-300 bg-sky-500/30 text-sky-100 ring-2 ring-sky-400/90 shadow-lg shadow-sky-500/25 -translate-y-0.5';
+                  'bg-[#fef08a] border-amber-400 border-b-amber-600 text-[#0f172a] ring-2 ring-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.85)] -translate-y-0.5 z-10';
+              } else if (isTargetAltGr) {
+                stateClasses =
+                  'bg-[#ddd6fe] border-violet-400 border-b-violet-600 text-[#1e1b4b] ring-2 ring-violet-300 shadow-[0_0_18px_rgba(167,139,250,0.85)] -translate-y-0.5 z-10';
               }
 
               if (isFeedbackMatch) {
                 stateClasses = lastFeedback.ok
-                  ? 'border-emerald-300 bg-emerald-500/35 text-emerald-100 ring-2 ring-emerald-400'
-                  : 'border-rose-400 bg-rose-500/35 text-rose-100 ring-2 ring-rose-400';
+                  ? 'bg-emerald-300 border-emerald-500 border-b-emerald-700 text-emerald-950 ring-2 ring-emerald-300'
+                  : 'bg-rose-400 border-rose-600 border-b-rose-800 text-white ring-2 ring-rose-300';
               }
 
               if (isPressed) {
-                stateClasses += ' scale-[0.96] brightness-125';
+                stateClasses += ' translate-y-[1px] scale-[0.97] brightness-110';
               }
 
               return (
                 <div
                   key={key.code}
                   data-key-code={key.code}
-                  data-target={isTargetKey || isTargetShift || isTargetAltGr ? 'true' : undefined}
+                  data-target={
+                    isTargetKey || isTargetShift || isTargetAltGr
+                      ? 'true'
+                      : undefined
+                  }
                   style={{ flexGrow: getKeyFlexGrow(key), flexBasis: 0 }}
-                  className={`relative flex select-none flex-col justify-between rounded-lg border px-1.5 py-0.5 transition-all duration-75 ${stateClasses}`}
+                  className={`relative flex select-none flex-col justify-between rounded-lg border border-b-[3px] px-1.5 py-0.5 transition-all duration-75 ${stateClasses}`}
                 >
                   {isActionOnly ? (
                     <div className="flex h-full items-center justify-center">
-                      <span className="text-[10px] font-semibold tracking-wide uppercase">
+                      <span className="text-[10px] font-extrabold tracking-wide">
                         {key.code === 'ShiftLeft'
                           ? 'L-Shift'
                           : key.code === 'ShiftRight'
@@ -150,8 +166,8 @@ export function NidaKeyboard({
                       </span>
                     </div>
                   ) : key.action === 'space' ? (
-                    <div className="flex h-full items-center justify-center gap-2">
-                      <span className="text-[11px] font-semibold tracking-wide text-slate-200">
+                    <div className="flex h-full items-center justify-center">
+                      <span className="text-[11px] font-extrabold tracking-wide opacity-80">
                         Space (ZWSP) · Shift+Space (␣)
                       </span>
                     </div>
@@ -162,8 +178,8 @@ export function NidaKeyboard({
                         <span
                           className={`font-khmer text-[11px] xl:text-xs leading-none ${
                             isShiftActive
-                              ? 'font-bold text-amber-200'
-                              : 'text-slate-400'
+                              ? 'font-extrabold text-[#0f172a]'
+                              : 'font-semibold text-[#0f172a]/60'
                           }`}
                         >
                           {key.shiftKhmer ?? ''}
@@ -172,8 +188,8 @@ export function NidaKeyboard({
                           <span
                             className={`font-khmer text-[10px] leading-none ${
                               isAltGrActive
-                                ? 'font-bold text-sky-300'
-                                : 'text-sky-400/60'
+                                ? 'font-extrabold text-[#312e81]'
+                                : 'font-semibold text-[#0f172a]/50'
                             }`}
                           >
                             {key.altgrKhmer}
@@ -181,16 +197,16 @@ export function NidaKeyboard({
                         )}
                       </div>
 
-                      {/* Bottom row: Normal Khmer (left/center) + Latin code (right) */}
+                      {/* Bottom row: Bold Dark Khmer Glyph (left/center) + Latin label (right) */}
                       <div className="flex items-end justify-between leading-none">
                         <span
-                          className={`font-khmer text-sm xl:text-base font-bold leading-none ${
-                            isShiftActive ? 'text-slate-400' : 'text-white'
+                          className={`font-khmer text-[14px] xl:text-[16px] font-extrabold leading-none ${
+                            isShiftActive ? 'opacity-50' : 'opacity-100'
                           }`}
                         >
                           {key.khmer}
                         </span>
-                        <span className="font-mono text-[9px] font-semibold text-slate-400">
+                        <span className="font-mono text-[8.5px] font-bold leading-none opacity-65">
                           {key.latin}
                         </span>
                       </div>
@@ -198,7 +214,7 @@ export function NidaKeyboard({
                       {/* Tactile Home-Row Bump on F and J */}
                       {showBump && (
                         <span
-                          className="mx-auto block h-0.5 w-3 rounded-full bg-amber-300/80"
+                          className="mx-auto block h-[2px] w-3.5 rounded-full bg-[#0f172a]/65"
                           aria-hidden="true"
                         />
                       )}
@@ -209,11 +225,9 @@ export function NidaKeyboard({
             })}
           </div>
         ))}
-      </div>
 
-      {/* Right Hand Finger Guide */}
-      <div className="hidden shrink-0 lg:flex">
-        <DualHandGuide side="right" active={activeFinger} />
+        {/* Illustrated Semi-Transparent Foreground Hands */}
+        <ForegroundHandsOverlay active={activeFinger} visible={showHands} />
       </div>
     </section>
   );

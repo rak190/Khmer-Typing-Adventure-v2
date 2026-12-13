@@ -64,12 +64,22 @@ export function PlayStagePage({
 
   const [inputMode, setInputMode] = useState<InputMode>('virtual-nida');
   const [muted, setMuted] = useState<boolean>(false);
+  const [showHands, setShowHands] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('kta_v2_show_hands');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [score, setScore] = useState<number>(0);
 
   const [itemIndex, setItemIndex] = useState<number>(0);
   const [flatStepIndex, setFlatStepIndex] = useState<number>(0);
   const [pendingMultiPrefix, setPendingMultiPrefix] = useState<string>('');
 
   const [correctCount, setCorrectCount] = useState<number>(0);
+  const [correctKeystrokes, setCorrectKeystrokes] = useState<number>(0);
   const [mistakeCount, setMistakeCount] = useState<number>(0);
   const [combo, setCombo] = useState<number>(0);
   const [startedAt, setStartedAt] = useState<number | null>(null);
@@ -98,6 +108,8 @@ export function PlayStagePage({
   stageCompleteRef.current = stageComplete;
   const correctCountRef = useRef<number>(0);
   correctCountRef.current = correctCount;
+  const correctKeystrokesRef = useRef<number>(0);
+  correctKeystrokesRef.current = correctKeystrokes;
 
   const world = useMemo(
     () => lessonCurriculum.find((w) => w.id === worldId) ?? lessonCurriculum[0],
@@ -165,9 +177,13 @@ export function PlayStagePage({
     return [...remainingClusters, ...nextItems].slice(0, 6);
   }, [currentFlatEntry?.clusterIndex, itemIndex, stage.items, stage.practiceMode, typingPlan.clusters]);
 
-  const totalAttempts = correctCount + mistakeCount;
+  // Accuracy is strictly per keystroke attempt (1 per valid keystroke, even for 2-codepoint NiDA keys),
+  // while CPM uses actual Unicode characters typed (`correctCount`).
+  const totalAttempts = correctKeystrokes + mistakeCount;
   const accuracy =
-    totalAttempts === 0 ? 100 : Math.round((correctCount / totalAttempts) * 100);
+    totalAttempts === 0
+      ? 100
+      : Math.round((correctKeystrokes / totalAttempts) * 100);
 
   const elapsedMinutes = startedAt ? Math.max((nowMs - startedAt) / 60000, 1 / 60) : 0;
   const cpm =
@@ -250,8 +266,12 @@ export function PlayStagePage({
     setFlatStepIndex(0);
     setPendingMultiPrefix('');
     setCorrectCount(0);
+    setCorrectKeystrokes(0);
+    correctCountRef.current = 0;
+    correctKeystrokesRef.current = 0;
     setMistakeCount(0);
     setCombo(0);
+    setScore(0);
     setStartedAt(null);
     setNowMs(Date.now());
     setRemainingSeconds(customSession?.durationSeconds ?? 0);
@@ -293,7 +313,7 @@ export function PlayStagePage({
   );
 
   const finalizeStageComplete = useCallback(
-    (finalCorrectCount: number) => {
+    (finalCorrectChars: number, finalCorrectKeystrokes = correctKeystrokesRef.current) => {
       if (stageCompleteRef.current) return;
       stageCompleteRef.current = true;
       setStageComplete(true);
@@ -312,12 +332,12 @@ export function PlayStagePage({
       const finalElapsedMin = startedAt
         ? Math.max((finishedMs - startedAt) / 60000, 1 / 60)
         : 1 / 60;
-      const finalCpm = Math.round(finalCorrectCount / finalElapsedMin);
-      const finalAttempts = finalCorrectCount + mistakeCount;
+      const finalCpm = Math.round(finalCorrectChars / finalElapsedMin);
+      const finalAttempts = finalCorrectKeystrokes + mistakeCount;
       const finalAcc =
         finalAttempts === 0
           ? 100
-          : Math.round((finalCorrectCount / finalAttempts) * 100);
+          : Math.round((finalCorrectKeystrokes / finalAttempts) * 100);
       const passed = finalAcc >= stage.accuracyGoal || level.id === 'boss';
       const stars = !passed
         ? 0
@@ -388,7 +408,7 @@ export function PlayStagePage({
   }, [computeTopStruggles]);
 
   const handleBossKnockedOut = useCallback(() => {
-    finalizeStageComplete(correctCountRef.current);
+    finalizeStageComplete(correctCountRef.current, correctKeystrokesRef.current);
   }, [finalizeStageComplete]);
 
   // Live CPM timer + optional Countdown timer for timed Weak-Key Drill / Challenge Arena
@@ -674,11 +694,15 @@ export function PlayStagePage({
         if (event.code === expectedStep.code) {
           recordStruggleSample(expectedStep.displayGlyph, expectedStep.displayKeyHint, false, deltaMs);
           const nextCorrect = correctCount + 1;
+          const nextCorrectKeys = correctKeystrokes + 1;
           correctCountRef.current = nextCorrect;
+          correctKeystrokesRef.current = nextCorrectKeys;
           const nextCombo = combo + 1;
           trmAnalytics.recordCombo(nextCombo);
           setCorrectCount(nextCorrect);
+          setCorrectKeystrokes(nextCorrectKeys);
           setCombo(nextCombo);
+          setScore((s) => s + 25 + Math.min(nextCombo, 20) * 5);
           setCoachTip(null);
           triggerKeyFeedback(event.code, true);
           advanceStep(nextCorrect, nextCombo, expectedStep.displayGlyph);
@@ -712,12 +736,16 @@ export function PlayStagePage({
         );
         const charGain = [...expectedStep.output].length;
         const nextCorrect = correctCount + charGain;
+        const nextCorrectKeys = correctKeystrokes + 1;
         correctCountRef.current = nextCorrect;
+        correctKeystrokesRef.current = nextCorrectKeys;
         const nextCombo = combo + 1;
         trmAnalytics.recordCombo(nextCombo);
         setPendingMultiPrefix('');
         setCorrectCount(nextCorrect);
+        setCorrectKeystrokes(nextCorrectKeys);
         setCombo(nextCombo);
+        setScore((s) => s + charGain * 30 + Math.min(nextCombo, 20) * 8);
         setCoachTip(null);
         triggerKeyFeedback(event.code, true);
         advanceStep(nextCorrect, nextCombo, expectedStep.displayGlyph);
@@ -775,6 +803,7 @@ export function PlayStagePage({
       advanceStep,
       combo,
       correctCount,
+      correctKeystrokes,
       currentFlatEntry,
       expectedStep,
       gameSnapshot,
@@ -795,6 +824,18 @@ export function PlayStagePage({
     expectedChar: expectedStep?.output,
     onKeyInput: handleKeyInput,
   });
+
+  const handleToggleShowHands = useCallback(() => {
+    setShowHands((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('kta_v2_show_hands', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
 
   const handleToggleMute = useCallback(() => {
     soundEngine.toggleMute();
@@ -835,7 +876,7 @@ export function PlayStagePage({
 
   return (
     <main
-      className="flex h-screen w-screen flex-col overflow-hidden bg-slate-950 text-slate-100"
+      className="flex h-screen w-screen flex-col overflow-hidden bg-[#12152b] text-slate-100"
       onClick={() => {
         if (inputMode === 'native-ime') {
           imeInputRef.current?.focus();
@@ -885,9 +926,12 @@ export function PlayStagePage({
         onSelectGameOverride={setGameOverride}
         inputMode={inputMode}
         onToggleInputMode={setInputMode}
+        showHands={showHands}
+        onToggleShowHands={handleToggleShowHands}
         muted={muted}
         onToggleMute={handleToggleMute}
         onRestart={resetStageProgress}
+        score={score}
         snapshot={gameSnapshot}
         resetNonce={resetNonce}
         completedItems={stageComplete ? stage.items.length : itemIndex}
@@ -915,21 +959,23 @@ export function PlayStagePage({
         onNextStage={handleNextStage}
       />
 
-      {/* MIDDLE 14%: Large Khmer Prompt Strip + Cluster Keystroke Chips + Tips */}
-      <PromptStrip
-        plan={typingPlan}
-        activeFlatIndex={flatStepIndex}
-        coachTip={coachTip}
-        stageHint={stage.hint}
-      />
+      {/* LOWER DARK-INDIGO DECK: Floating Gold-Bordered Coach Card + Pastel NiDA Keyboard & Foreground Hands */}
+      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-between bg-gradient-to-b from-[#131730] to-[#0d1024]">
+        <PromptStrip
+          plan={typingPlan}
+          activeFlatIndex={flatStepIndex}
+          coachTip={coachTip}
+          stageHint={stage.hint}
+        />
 
-      {/* BOTTOM 34%: Full NiDA Physical Keyboard + Dual-Hand Finger Indicator */}
-      <NidaKeyboard
-        expectedStep={stageComplete ? null : expectedStep}
-        pressedCodes={pressedCodes}
-        modifiers={modifiers}
-        lastFeedback={lastFeedback}
-      />
+        <NidaKeyboard
+          expectedStep={stageComplete ? null : expectedStep}
+          pressedCodes={pressedCodes}
+          modifiers={modifiers}
+          lastFeedback={lastFeedback}
+          showHands={showHands}
+        />
+      </div>
     </main>
   );
 }

@@ -4,6 +4,10 @@ import {
   GAME_MODES,
   resolveGameModeForStage,
 } from '../gameRegistry';
+import {
+  computeCoverBottomRect,
+  isRenderableSprite,
+} from '../spriteLoader';
 import type { GameSnapshot } from '../types';
 import { getWorldVisualTheme, WORLD_VISUAL_THEMES } from '../worldThemes';
 
@@ -95,6 +99,36 @@ describe('All 4 2D Mini-Games lifecycle', () => {
       for (let f = 0; f < 10; f++) {
         game.update(1 / 60, 1280, 416, sampleSnapshot);
       }
+    }
+  });
+});
+
+describe('spriteLoader cover-fit & placeholder guard', () => {
+  it('rejects 1x1 placeholder images and accepts real illustrated sprites', () => {
+    expect(isRenderableSprite({ complete: true, naturalWidth: 1, naturalHeight: 1 })).toBe(
+      false,
+    );
+    expect(isRenderableSprite({ complete: false, naturalWidth: 2048, naturalHeight: 2048 })).toBe(
+      false,
+    );
+    expect(isRenderableSprite({ complete: true, naturalWidth: 2048, naturalHeight: 2048 })).toBe(
+      true,
+    );
+  });
+
+  it('anchors 16:9 world backdrops to the bottom edge across 1280x720, 1440x900, and 1920x1080', () => {
+    const viewports = [
+      { w: 1280, h: 353 }, // 1280x720 top stage
+      { w: 1440, h: 441 }, // 1440x900 top stage
+      { w: 1920, h: 529 }, // 1920x1080 top stage
+    ];
+    for (const vp of viewports) {
+      const rect = computeCoverBottomRect(1920, 1080, vp.w, vp.h);
+      // Bottom edge matches canvas height exactly
+      expect(Math.round(rect.y + rect.height)).toBe(vp.h);
+      // Cover-fit: covers full width and full height
+      expect(rect.width).toBeGreaterThanOrEqual(vp.w);
+      expect(rect.height).toBeGreaterThanOrEqual(vp.h);
     }
   });
 });

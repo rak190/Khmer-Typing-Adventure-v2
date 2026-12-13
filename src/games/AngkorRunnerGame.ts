@@ -1,4 +1,6 @@
+import { heroSprites } from '../assets/assetManifest';
 import { drawWorldBackdrop } from './backdropRenderer';
+import { getCachedSprite, preloadWorldAssets } from './spriteLoader';
 import type {
   GameInputEvent,
   GameSnapshot,
@@ -49,6 +51,7 @@ export class AngkorRunnerGame implements MiniGameRenderer {
   private nextPropId = 1;
 
   reset(snapshot: GameSnapshot): void {
+    preloadWorldAssets(snapshot.worldId);
     this.time = 0;
     this.heroWorldX = 0;
     this.targetWorldX = 0;
@@ -207,8 +210,16 @@ export class AngkorRunnerGame implements MiniGameRenderer {
     const groundY = height * 0.78;
     const heroScreenX = width * 0.24;
 
-    // 1. World-themed parallax backdrop
-    drawWorldBackdrop(ctx, width, height, theme, this.heroWorldX, this.time, 0.76);
+    // 1. World-themed parallax illustrated backdrop
+    const hasIllustratedBg = drawWorldBackdrop(
+      ctx,
+      width,
+      height,
+      theme,
+      this.heroWorldX,
+      this.time,
+      0.76,
+    );
 
     // 2. Speed-burst anime wind streaks on word complete
     if (this.speedBurst > 0.05) {
@@ -227,12 +238,17 @@ export class AngkorRunnerGame implements MiniGameRenderer {
       ctx.restore();
     }
 
-    // 3. Carved Sandstone Causeway Ground
-    const groundGrad = ctx.createLinearGradient(0, groundY, 0, height);
-    groundGrad.addColorStop(0, theme.groundTop);
-    groundGrad.addColorStop(1, theme.groundBottom);
-    ctx.fillStyle = groundGrad;
-    ctx.fillRect(0, groundY, width, height - groundY);
+    // 3. Carved Sandstone Causeway Ground (subtle translucent lane over illustrated backdrop)
+    if (!hasIllustratedBg) {
+      const groundGrad = ctx.createLinearGradient(0, groundY, 0, height);
+      groundGrad.addColorStop(0, theme.groundTop);
+      groundGrad.addColorStop(1, theme.groundBottom);
+      ctx.fillStyle = groundGrad;
+      ctx.fillRect(0, groundY, width, height - groundY);
+    } else {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+      ctx.fillRect(0, groundY, width, height - groundY);
+    }
 
     // Top sandstone trim + scrolling stone brick seams
     ctx.fillStyle = theme.accent;
@@ -349,16 +365,28 @@ export class AngkorRunnerGame implements MiniGameRenderer {
     isMoving: boolean,
     accent: string,
   ) {
+    const heroImg = getCachedSprite(heroSprites.angkorHero);
     ctx.save();
     ctx.translate(x, groundY);
 
-    const stride = isMoving ? Math.sin(this.time * 18) * 9 : Math.sin(this.time * 3) * 1.5;
-
     // Shadow on ground
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
     ctx.beginPath();
-    ctx.ellipse(0, 2, 16, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 2, 24, 6, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    if (heroImg) {
+      const size = 112;
+      const runBob = isMoving ? Math.abs(Math.sin(this.time * 16)) * 6 : Math.sin(this.time * 3) * 1.5;
+      const lean = isMoving ? 0.08 : 0;
+      ctx.translate(0, -runBob);
+      ctx.rotate(lean);
+      ctx.drawImage(heroImg, -size * 0.5, -size * 0.92, size, size);
+      ctx.restore();
+      return;
+    }
+
+    const stride = isMoving ? Math.sin(this.time * 18) * 9 : Math.sin(this.time * 3) * 1.5;
 
     // Flowing red/gold krama scarf trailing behind
     ctx.strokeStyle = '#f43f5e';

@@ -19,6 +19,7 @@ import {
   type AdventureLesson,
   type AdventureNodeId,
 } from '../data/adventureWorlds';
+import { getWorldBossArt } from '../data/bosses';
 import { lessonCurriculum } from '../data/lessonCurriculum';
 import { getWorldVisualTheme } from '../games/worldThemes';
 import { progressStore } from '../storage/progressStore';
@@ -114,6 +115,7 @@ export function WorldMapPage({
     worlds.find((w) => w.id === selectedWorldId) ?? worlds[0];
   const worldUnlocked = isWorldUnlocked(selectedWorld.id, worlds);
   const worldTheme = getWorldVisualTheme(selectedWorld.id);
+  const selectedBossArt = getWorldBossArt(selectedWorld.id);
 
   const selectedLesson: AdventureLesson =
     selectedWorld.lessons.find((l) => l.id === selectedLessonId) ??
@@ -435,18 +437,29 @@ export function WorldMapPage({
                     strokeWidth={isSelected ? 5 : 3}
                   />
 
-                  {/* Label inside Node */}
-                  <text
-                    x="0"
-                    y={isBoss ? 5 : 6}
-                    textAnchor="middle"
-                    className={`font-bold ${
-                      state === 'locked' ? 'fill-slate-400' : 'fill-slate-950'
-                    }`}
-                    fontSize={isBoss ? 15 : 20}
-                  >
-                    {state === 'locked' ? '🔒' : isBoss ? '⚔ BOSS' : `L${lesson.id}`}
-                  </text>
+                  {/* Label / Boss Portrait inside Node */}
+                  {isBoss && state !== 'locked' ? (
+                    <image
+                      href={selectedBossArt.image}
+                      x={-radius + 5}
+                      y={-radius + 5}
+                      width={(radius - 5) * 2}
+                      height={(radius - 5) * 2}
+                      preserveAspectRatio="xMidYMid meet"
+                    />
+                  ) : (
+                    <text
+                      x="0"
+                      y={isBoss ? 5 : 6}
+                      textAnchor="middle"
+                      className={`font-bold ${
+                        state === 'locked' ? 'fill-slate-400' : 'fill-slate-950'
+                      }`}
+                      fontSize={isBoss ? 15 : 20}
+                    >
+                      {state === 'locked' ? '🔒' : isBoss ? '⚔ BOSS' : `L${lesson.id}`}
+                    </text>
+                  )}
 
                   {/* 3-Star Badge Row below Node */}
                   <text
@@ -486,40 +499,55 @@ export function WorldMapPage({
           data-testid="level-inspector"
         >
           {/* Selected Level Pedagogy Info */}
-          <div className="min-w-0 max-w-xl">
-            <div className="flex items-center gap-2">
-              <span className="rounded-lg bg-amber-400/20 px-2.5 py-0.5 text-xs font-bold text-amber-300">
-                {selectedLesson.id === 'boss'
-                  ? `World ${selectedWorld.id} Boss`
-                  : `Level ${selectedLesson.id}`}
-              </span>
-              <h2 className="font-khmer truncate text-base font-bold text-white leading-normal">
-                {selectedLesson.labelKh}
-              </h2>
-              <span className="text-xs text-slate-400">
-                — {selectedLesson.labelEn}
-              </span>
-            </div>
-            <p className="font-khmer mt-0.5 truncate text-xs text-slate-300 leading-normal">
-              {selectedLesson.objective}
-            </p>
-            <div className="mt-1.5 flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              <span
-                className={`text-[11px] font-semibold text-slate-400 ${
-                  locale === 'km' ? 'font-khmer leading-normal' : ''
-                }`}
+          <div className="flex min-w-0 max-w-xl items-center gap-3">
+            {selectedLesson.id === 'boss' && (
+              <div
+                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-rose-400/50 bg-slate-950/85 p-1 shadow-lg"
+                style={{ boxShadow: `0 0 18px ${selectedBossArt.glow}` }}
+                data-testid="map-boss-portrait"
               >
-                {t('focusKeys')}
-              </span>
-              {selectedLesson.focusKeys.slice(0, 8).map((fk, idx) => (
-                <span
-                  key={`${fk}-${idx}`}
-                  className="font-khmer rounded bg-slate-800 px-1.5 py-0.5 text-xs font-semibold text-amber-200 leading-none"
-                >
-                  {fk}
+                <img
+                  src={selectedBossArt.image}
+                  alt={selectedBossArt.name}
+                  className="h-full w-full object-contain"
+                />
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="rounded-lg bg-amber-400/20 px-2.5 py-0.5 text-xs font-bold text-amber-300">
+                  {selectedLesson.id === 'boss'
+                    ? `World ${selectedWorld.id} Boss`
+                    : `Level ${selectedLesson.id}`}
                 </span>
-              ))}
+                <h2 className="font-khmer truncate text-base font-bold text-white leading-normal">
+                  {selectedLesson.labelKh}
+                </h2>
+                <span className="text-xs text-slate-400">
+                  — {selectedLesson.labelEn}
+                </span>
+              </div>
+              <p className="font-khmer mt-0.5 truncate text-xs text-slate-300 leading-normal">
+                {selectedLesson.objective}
+              </p>
+              <div className="mt-1.5 flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                <span
+                  className={`text-[11px] font-semibold text-slate-400 ${
+                    locale === 'km' ? 'font-khmer leading-normal' : ''
+                  }`}
+                >
+                  {t('focusKeys')}
+                </span>
+                {selectedLesson.focusKeys.slice(0, 8).map((fk, idx) => (
+                  <span
+                    key={`${fk}-${idx}`}
+                    className="font-khmer rounded bg-slate-800 px-1.5 py-0.5 text-xs font-semibold text-amber-200 leading-none"
+                  >
+                    {fk}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
 

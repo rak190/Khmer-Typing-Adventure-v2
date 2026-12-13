@@ -16,7 +16,9 @@
   }
 }
 
-.font-khmer {
-  font-family: "Kantumruy Pro", "Noto Sans Khmer", sans-serif;
-  line-height: 2;
+@layer components {
+  .font-khmer {
+    font-family: "Kantumruy Pro", "Noto Sans Khmer", sans-serif;
+    line-height: 1.75;
+  }
 }

@@ -1,0 +1,134 @@
+import { getWorldBackdropUrl, heroSprites } from '../assets/assetManifest';
+import { getWorldBossArt, worldBosses } from '../data/bosses';
+
+type SpriteEntry = {
+  img: HTMLImageElement;
+  status: 'loading' | 'ready' | 'error';
+};
+
+const MIN_REAL_SPRITE_PX = 16;
+const spriteCache = new Map<string, SpriteEntry>();
+
+/**
+ * Checks whether a loaded image is a real illustrated asset (not a 1x1 placeholder stub).
+ */
+export function isRenderableSprite(
+  img: Pick<HTMLImageElement, 'complete' | 'naturalWidth' | 'naturalHeight'> | null | undefined,
+): boolean {
+  if (!img) return false;
+  return (
+    Boolean(img.complete) &&
+    img.naturalWidth > MIN_REAL_SPRITE_PX &&
+    img.naturalHeight > MIN_REAL_SPRITE_PX
+  );
+}
+
+/**
+ * Loads and caches an image asynchronously. Returns the HTMLImageElement once decoded
+ * and verified to be larger than a placeholder (> 16x16), or null while loading / on fallback.
+ */
+export function getCachedSprite(src: string | null | undefined): HTMLImageElement | null {
+  if (!src || typeof Image === 'undefined') return null;
+
+  let entry = spriteCache.get(src);
+  if (!entry) {
+    const img = new Image();
+    entry = { img, status: 'loading' };
+    spriteCache.set(src, entry);
+
+    img.onload = () => {
+      if (entry) {
+        entry.status = isRenderableSprite(img) ? 'ready' : 'error';
+      }
+    };
+    img.onerror = () => {
+      if (entry) {
+        entry.status = 'error';
+      }
+    };
+    img.src = src;
+
+    // Handle images already decoded synchronously from browser cache
+    if (img.complete && isRenderableSprite(img)) {
+      entry.status = 'ready';
+    }
+  }
+
+  if (entry.status === 'ready' && isRenderableSprite(entry.img)) {
+    return entry.img;
+  }
+  return null;
+}
+
+let allBossesPreloaded = false;
+
+/**
+ * Preloads all 6 World Guardian Boss PNGs once so switching Worlds shows zero flicker.
+ */
+export function preloadAllBossSprites(): void {
+  if (allBossesPreloaded) return;
+  allBossesPreloaded = true;
+  for (const boss of Object.values(worldBosses)) {
+    getCachedSprite(boss.image);
+  }
+}
+
+/**
+ * Proactively preloads the active World's backdrop, Hero sprite, and all 6 Boss sprites.
+ */
+export function preloadWorldAssets(worldId: number): void {
+  getCachedSprite(getWorldBackdropUrl(worldId));
+  getCachedSprite(heroSprites.angkorHero);
+  getCachedSprite(getWorldBossArt(worldId).image);
+  preloadAllBossSprites();
+}
+
+export type CoverBottomRect = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+/**
+ * Computes cover-fit scaling anchored strictly to the bottom edge so the sandstone
+ * courtyard floor aligns cleanly beneath the Hero and Boss across 1280x720, 1440x900, and 1920x1080.
+ */
+export function computeCoverBottomRect(
+  imgWidth: number,
+  imgHeight: number,
+  canvasWidth: number,
+  canvasHeight: number,
+  parallaxX = 0,
+): CoverBottomRect {
+  const safeImgW = Math.max(1, imgWidth);
+  const safeImgH = Math.max(1, imgHeight);
+  const scale = Math.max(canvasWidth / safeImgW, canvasHeight / safeImgH);
+  const width = safeImgW * scale;
+  const height = safeImgH * scale;
+  const maxPan = Math.max(0, (width - canvasWidth) * 0.5);
+  const clampedParallax = Math.max(-maxPan, Math.min(maxPan, parallaxX));
+  const x = (canvasWidth - width) * 0.5 + clampedParallax;
+  const y = canvasHeight - height;
+  return { x, y, width, height };
+}
+
+/**
+ * Draws an image onto the 2D canvas using bottom-anchored cover-fit scaling.
+ */
+export function drawCoverBottomAnchored(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  canvasWidth: number,
+  canvasHeight: number,
+  parallaxX = 0,
+): void {
+  const rect = computeCoverBottomRect(
+    img.naturalWidth,
+    img.naturalHeight,
+    canvasWidth,
+    canvasHeight,
+    parallaxX,
+  );
+  ctx.drawImage(img, rect.x, rect.y, rect.width, rect.height);
+}

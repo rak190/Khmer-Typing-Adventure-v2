@@ -11,9 +11,11 @@ import {
   Swords,
   Unlock,
 } from 'lucide-react';
+import { heroSprites } from '../assets/assetManifest';
 import { getWorldBossArt } from '../data/bosses';
 import { soundEffects } from '../engine/soundEffects';
 import { drawWorldBackdrop } from './backdropRenderer';
+import { getCachedSprite, preloadWorldAssets } from './spriteLoader';
 import type {
   BossCombatHudState,
   GameInputEvent,
@@ -156,6 +158,7 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
   }
 
   reset(snapshot: GameSnapshot): void {
+    preloadWorldAssets(snapshot.worldId);
     const wave = snapshot.waveNumber ?? 1;
     this.waveNumber = wave;
     this.bossMaxHp = WAVE_BOSS_MAX_HP[wave] ?? WAVE_BOSS_MAX_HP[1];
@@ -410,7 +413,7 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     snapshot: GameSnapshot,
   ): void {
     const bossArt = getWorldBossArt(snapshot.worldId);
-    const groundY = height * 0.81;
+    const groundY = height * 0.87;
 
     ctx.save();
     if (this.screenShake > 0.02) {
@@ -421,88 +424,125 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
       );
     }
 
-    // 1. World-themed Angkor Courtyard Backdrop
-    drawWorldBackdrop(ctx, width, height, theme, 40, this.time, 0.74);
+    // 1. World-themed Illustrated Angkor Courtyard Backdrop (bottom-anchored cover-fit)
+    const hasIllustratedBackdrop = drawWorldBackdrop(
+      ctx,
+      width,
+      height,
+      theme,
+      40,
+      this.time,
+      0.74,
+    );
 
-    // Floating warm temple lanterns in background sky
-    for (let i = 0; i < 4; i++) {
-      const lx = width * (0.34 + i * 0.11);
-      const ly = height * (0.28 + (i % 2) * 0.07) + Math.sin(this.time * 1.5 + i) * 5;
-      const g = ctx.createRadialGradient(lx, ly, 2, lx, ly, 22);
-      g.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
-      g.addColorStop(1, 'rgba(253, 224, 71, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(lx, ly, 22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fbbf24';
-      ctx.beginPath();
-      ctx.ellipse(lx, ly, 6, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
+    // Only draw fallback solid floor & lanterns if the illustrated World jpeg is still decoding
+    if (!hasIllustratedBackdrop) {
+      for (let i = 0; i < 4; i++) {
+        const lx = width * (0.34 + i * 0.11);
+        const ly = height * (0.28 + (i % 2) * 0.07) + Math.sin(this.time * 1.5 + i) * 5;
+        const g = ctx.createRadialGradient(lx, ly, 2, lx, ly, 22);
+        g.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
+        g.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, 6, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const floorGrad = ctx.createLinearGradient(0, groundY - 22, 0, height);
+      floorGrad.addColorStop(0, theme.groundTop);
+      floorGrad.addColorStop(1, theme.groundBottom);
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(-14, groundY - 22, width + 28, height - groundY + 36);
+
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
+      ctx.fillRect(-14, groundY - 22, width + 28, 3);
     }
 
-    // Carved Angkor Sandstone Courtyard Floor
-    const floorGrad = ctx.createLinearGradient(0, groundY, 0, height);
-    floorGrad.addColorStop(0, theme.groundTop);
-    floorGrad.addColorStop(1, theme.groundBottom);
-    ctx.fillStyle = floorGrad;
-    ctx.fillRect(-14, groundY, width + 28, height - groundY + 14);
-
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
-    ctx.fillRect(-14, groundY, width + 28, 3);
-
-    // 2. Left Side: Angkor Hero (with Dash-and-Slash offset)
-    const baseHeroX = width * 0.24;
+    // 2. Left Side: Illustrated Angkor Hero (with Dash-and-Slash lunge)
+    const baseHeroX = width * 0.25;
     const baseBossX = width * 0.75;
     const dashCurve = Math.sin(this.heroDashT * Math.PI);
-    const heroX = baseHeroX + dashCurve * (baseBossX - baseHeroX - 115);
-    const heroBob = Math.sin(this.time * 3.2) * 3;
-    this.drawAngkorHero(ctx, heroX, groundY + heroBob, this.swordCharge, dashCurve > 0.2);
+    const heroX = baseHeroX + dashCurve * (baseBossX - baseHeroX - 155);
+    const heroHeight = Math.min(206, Math.max(132, height * 0.63));
+    const bossHeight = Math.min(234, Math.max(152, height * 0.72));
 
-    // 3. Right Side: World Guardian Boss (with Lunge offset)
+    this.drawAngkorHero(
+      ctx,
+      heroX,
+      groundY,
+      heroHeight,
+      this.swordCharge,
+      dashCurve > 0.15,
+    );
+
+    // 3. Right Side: Illustrated World Guardian Boss (with Lunge & Hit Flash)
     const bossLungeCurve = Math.sin(this.bossLungeT * Math.PI);
-    const bossX = baseBossX - bossLungeCurve * (baseBossX - baseHeroX - 135);
-    const bossBob = Math.sin(this.time * 2.4 + 1) * 4;
+    const bossX = baseBossX - bossLungeCurve * (baseBossX - baseHeroX - 165);
     this.drawWorldBoss(
       ctx,
       bossX,
-      groundY + bossBob,
+      groundY,
+      bossHeight,
       snapshot.worldId,
+      bossArt.image,
       bossArt.accent,
       bossArt.glow,
       this.bossHitFlash,
       this.bossKnockedOut,
+      bossLungeCurve > 0.15,
     );
 
-    // 4. Sweeping Golden Crescent Slash Arc on Hit
+    // 4. Sweeping Golden Clash Beam & Crescent Slash Arc on Hit
     if (this.slashArcAlpha > 0.03) {
       ctx.save();
       ctx.globalAlpha = this.slashArcAlpha;
-      ctx.strokeStyle = this.critMultiplier >= 2 ? '#f59e0b' : '#fde047';
+
+      // Golden sword energy rays bursting between Hero and Boss
+      const clashX = baseBossX - bossHeight * 0.26;
+      const clashY = groundY - bossHeight * 0.45;
+      const burstGrad = ctx.createRadialGradient(clashX, clashY, 4, clashX, clashY, 85);
+      burstGrad.addColorStop(0, '#ffffff');
+      burstGrad.addColorStop(0.35, 'rgba(253, 224, 71, 0.85)');
+      burstGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = burstGrad;
+      ctx.beginPath();
+      ctx.arc(clashX, clashY, 85, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = this.critMultiplier >= 2 ? '#f59e0b' : '#fef08a';
       ctx.lineWidth = this.critMultiplier > 1 ? 10 : 6;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(baseBossX - 24, groundY - 62, 66, -Math.PI * 0.72, Math.PI * 0.28);
+      ctx.arc(clashX, clashY, 64, -Math.PI * 0.72, Math.PI * 0.28);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 5. Left Combat Bar: HERO HP + Combo / Crit Meter
+    // 5. Reference-Style Floating HERO HP Bar (directly above Hero)
+    const heroBarX = Math.max(26, baseHeroX - 88);
+    const heroBarY = Math.max(46, groundY - heroHeight - 16);
     this.drawHeroBars(
       ctx,
-      Math.max(24, width * 0.08),
-      height * 0.30,
+      heroBarX,
+      heroBarY,
       this.playerHp,
       PLAYER_MAX_HP,
       snapshot.combo,
       this.critMultiplier,
     );
 
-    // 6. Right Combat Bar: BOSS HP + Attack Charge Timer + 3-Typo Pips
+    // 6. Reference-Style Floating BOSS HP Bar + Attack Charge Bar (directly above Boss)
+    const bossBarX = Math.min(width - 230, baseBossX - 102);
+    const bossBarY = Math.max(42, groundY - bossHeight - 14);
     this.drawBossBars(
       ctx,
-      Math.min(width - 236, width * 0.70),
-      height * 0.27,
+      bossBarX,
+      bossBarY,
       bossArt.name,
       this.bossHp,
       this.bossMaxHp,
@@ -548,17 +588,59 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     ctx: CanvasRenderingContext2D,
     x: number,
     groundY: number,
+    spriteSize: number,
     swordCharge: number,
     isSlashing: boolean,
   ) {
+    const heroImg = getCachedSprite(heroSprites.angkorHero);
+
     ctx.save();
     ctx.translate(x, groundY);
 
-    // Ground shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    // Soft elliptical ground contact shadow on sandstone tiles
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(0, 4, 28, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 2, spriteSize * 0.28, 9, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    if (heroImg) {
+      const breathe = Math.sin(this.time * 3.1);
+      const scaleY = 1 + breathe * 0.022;
+      const scaleX = 1 - breathe * 0.012;
+      ctx.scale(scaleX, scaleY);
+      if (isSlashing) {
+        ctx.rotate(0.11);
+      }
+
+      // Golden sword charge radiance behind blade tip (upper-right of hero sprite)
+      const bladeX = spriteSize * 0.28;
+      const bladeY = -spriteSize * 0.56;
+      const auraR = 26 + swordCharge * 38;
+      const aura = ctx.createRadialGradient(bladeX, bladeY, 4, bladeX, bladeY, auraR);
+      aura.addColorStop(
+        0,
+        `rgba(254, 240, 138, ${(0.28 + swordCharge * 0.55).toFixed(2)})`,
+      );
+      aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(bladeX, bladeY, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.drawImage(
+        heroImg,
+        -spriteSize * 0.5,
+        -spriteSize * 0.94,
+        spriteSize,
+        spriteSize,
+      );
+      ctx.restore();
+      return;
+    }
+
+    // Storybook 2D vector fallback while angkor-hero.png decodes
+    const bob = Math.sin(this.time * 3.2) * 2.5;
+    ctx.translate(0, bob);
 
     // Flowing red-checkered Cambodian krama scarf
     ctx.strokeStyle = '#ef4444';
@@ -574,7 +656,6 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     );
     ctx.stroke();
 
-    // Boots & stance legs
     ctx.strokeStyle = '#78350f';
     ctx.lineWidth = 7;
     ctx.beginPath();
@@ -584,9 +665,8 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     ctx.lineTo(15, -4);
     ctx.stroke();
 
-    // Adventurer tunic & golden sash
-    ctx.fillStyle = '#0f766e';
-    ctx.strokeStyle = '#022c22';
+    ctx.fillStyle = '#92400e';
+    ctx.strokeStyle = '#451a03';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect(-16, -60, 32, 34, 9);
@@ -596,14 +676,12 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     ctx.fillStyle = '#dc2626';
     ctx.fillRect(-16, -34, 32, 6);
 
-    // Head & expressive eyes
     ctx.fillStyle = '#fde68a';
     ctx.beginPath();
     ctx.arc(0, -73, 15, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Hair + Red Krama headband
     ctx.fillStyle = '#451a03';
     ctx.beginPath();
     ctx.arc(0, -78, 15, Math.PI, Math.PI * 2);
@@ -616,7 +694,6 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     ctx.arc(6, -73, 2.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Glowing Golden Sword (rotates during slash, radiates stronger as swordCharge -> 1)
     ctx.save();
     ctx.translate(16, -46);
     ctx.rotate(isSlashing ? 0.55 : -0.42 - swordCharge * 0.22);
@@ -630,13 +707,11 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     ctx.arc(24, -18, bladeGlow + 18, 0, Math.PI * 2);
     ctx.fill();
 
-    // Hilt & crossguard
     ctx.fillStyle = '#b45309';
     ctx.fillRect(-4, -3, 12, 6);
     ctx.fillStyle = '#fbbf24';
     ctx.fillRect(6, -11, 5, 22);
 
-    // Blade
     const bladeGrad = ctx.createLinearGradient(11, 0, 62, 0);
     bladeGrad.addColorStop(0, '#fef08a');
     bladeGrad.addColorStop(0.6, '#fbbf24');
@@ -659,35 +734,73 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     ctx: CanvasRenderingContext2D,
     x: number,
     groundY: number,
+    spriteSize: number,
     worldId: number,
+    bossImageUrl: string,
     accent: string,
     glow: string,
     hitFlash: number,
     knockedOut: boolean,
+    isLunging: boolean,
   ) {
+    const bossImg = getCachedSprite(bossImageUrl);
+
     ctx.save();
     ctx.translate(x, groundY);
-    if (knockedOut) {
-      ctx.globalAlpha = 0.45;
-      ctx.rotate(0.22);
-    }
 
-    // Platform glow aura
-    const aura = ctx.createRadialGradient(0, -54, 14, 0, -54, 88);
+    // Subtle ground contact shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+    ctx.beginPath();
+    ctx.ellipse(0, 3, spriteSize * 0.3, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle world aura behind Boss
+    const aura = ctx.createRadialGradient(
+      0,
+      -spriteSize * 0.45,
+      14,
+      0,
+      -spriteSize * 0.45,
+      spriteSize * 0.56,
+    );
     aura.addColorStop(0, glow);
     aura.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, -54, 88, 0, Math.PI * 2);
+    ctx.arc(0, -spriteSize * 0.45, spriteSize * 0.56, 0, Math.PI * 2);
     ctx.fill();
 
-    // Ground shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.beginPath();
-    ctx.ellipse(0, 6, 48, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (knockedOut) {
+      ctx.globalAlpha = 0.45;
+      ctx.rotate(0.22);
+    } else if (isLunging) {
+      ctx.rotate(-0.1);
+    }
 
-    // Boss color body by World (1 Stone, 2 Naga Teal, 3 Garuda Violet, 4 Library Gold, 5 Volcano Obsidian, 6 Royal Gold)
+    if (bossImg) {
+      const breathe = Math.sin(this.time * 2.3 + 1.1);
+      ctx.scale(1 - breathe * 0.014, 1 + breathe * 0.025);
+
+      if (hitFlash > 0.15) {
+        ctx.filter = `brightness(${(1 + hitFlash * 2.2).toFixed(2)}) saturate(${(1 - hitFlash * 0.7).toFixed(2)})`;
+      }
+
+      ctx.drawImage(
+        bossImg,
+        -spriteSize * 0.52,
+        -spriteSize * 0.93,
+        spriteSize,
+        spriteSize,
+      );
+      ctx.filter = 'none';
+      ctx.restore();
+      return;
+    }
+
+    // Stylized 2D Guardian vector fallback for Worlds whose boss PNGs are still placeholders
+    const bob = Math.sin(this.time * 2.4 + 1) * 3.5;
+    ctx.translate(0, bob);
+
     const bodyColors: Record<number, { main: string; trim: string; eye: string }> = {
       1: { main: '#64748b', trim: '#84cc16', eye: '#fde047' },
       2: { main: '#0e7490', trim: '#38bdf8', eye: '#67e8f9' },
@@ -699,7 +812,6 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     const pal = bodyColors[worldId] ?? bodyColors[1];
     const fillMain = hitFlash > 0.25 ? '#ffffff' : pal.main;
 
-    // Wings for World 3 Garuda or Naga Hood for World 2
     if (worldId === 3) {
       ctx.fillStyle = pal.trim;
       ctx.beginPath();
@@ -715,7 +827,6 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
       ctx.closePath();
       ctx.fill();
     } else if (worldId === 2) {
-      // Multi-headed Naga crest halo
       ctx.fillStyle = pal.trim;
       for (let i = -2; i <= 2; i++) {
         ctx.beginPath();
@@ -724,7 +835,6 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
       }
     }
 
-    // Heavy Guardian legs
     ctx.fillStyle = fillMain;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2.5;
@@ -734,13 +844,11 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Hulking Guardian torso + carved shoulder pads
     ctx.beginPath();
     ctx.roundRect(-38, -88, 76, 58, 16);
     ctx.fill();
     ctx.stroke();
 
-    // Glowing rune chest emblem
     ctx.fillStyle = accent;
     ctx.beginPath();
     ctx.moveTo(0, -76);
@@ -750,14 +858,12 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Guardian Head & Ornate Angkor Crown
     ctx.fillStyle = fillMain;
     ctx.beginPath();
     ctx.roundRect(-24, -114, 48, 32, 12);
     ctx.fill();
     ctx.stroke();
 
-    // Spire Crown (Yaksha / Royal Angkor)
     ctx.fillStyle = pal.trim;
     ctx.beginPath();
     ctx.moveTo(-22, -114);
@@ -768,7 +874,6 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Fierce glowing eyes + tusks
     ctx.fillStyle = pal.eye;
     ctx.beginPath();
     ctx.arc(-10, -100, 4, 0, Math.PI * 2);
@@ -785,7 +890,6 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     ctx.lineTo(9, -88);
     ctx.fill();
 
-    // Boss Weapon (Angkor Mace / Trident held toward Hero)
     ctx.save();
     ctx.translate(-38, -58);
     ctx.rotate(-0.35 + Math.sin(this.time * 3) * 0.08);
@@ -812,55 +916,81 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     combo: number,
     critMultiplier: 1 | 1.5 | 2,
   ) {
-    const barW = 168;
+    const barW = 156;
+    const barH = 18;
     const hpRatio = maxHp > 0 ? clampHp(hp, maxHp) / maxHp : 0;
 
     ctx.save();
-    // Backing panel
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
-    ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
-    ctx.lineWidth = 1.5;
+
+    // Bold outlined "HERO" label above bar (matching reference mockup)
+    ctx.font = '800 12px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.lineWidth = 3.5;
+    ctx.strokeText('HERO', x + 22, y - 5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('HERO', x + 22, y - 5);
+
+    // Crisp pill-shaped HP bar track
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.roundRect(x - 10, y - 22, barW + 20, 56, 10);
+    ctx.roundRect(x + 12, y, barW, barH, 9);
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = '700 11px system-ui, sans-serif';
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillText('❤ HERO', x, y - 7);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = hpRatio <= 0.25 ? '#fda4af' : '#6ee7b7';
-    ctx.fillText(`${hp} / ${maxHp}`, x + barW, y - 7);
-    ctx.textAlign = 'left';
-
-    // HP Bar track + fill
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
-    ctx.beginPath();
-    ctx.roundRect(x, y, barW, 11, 5);
-    ctx.fill();
-
-    ctx.fillStyle = hpRatio <= 0.25 ? '#f43f5e' : '#22c55e';
+    // Bright green HP fill
     if (hpRatio > 0) {
+      const fillGrad = ctx.createLinearGradient(x + 12, y, x + 12, y + barH);
+      fillGrad.addColorStop(0, hpRatio <= 0.25 ? '#fb7185' : '#4ade80');
+      fillGrad.addColorStop(1, hpRatio <= 0.25 ? '#e11d48' : '#16a34a');
+      ctx.fillStyle = fillGrad;
       ctx.beginPath();
-      ctx.roundRect(x, y, Math.max(8, barW * hpRatio), 11, 5);
+      ctx.roundRect(x + 14, y + 2, Math.max(10, (barW - 4) * hpRatio), barH - 4, 7);
       ctx.fill();
     }
 
-    // Combo / Crit Tier line
-    ctx.font = '700 10px system-ui, sans-serif';
-    ctx.fillStyle =
-      critMultiplier === 2
-        ? '#f59e0b'
-        : critMultiplier === 1.5
-          ? '#fde047'
-          : '#94a3b8';
-    const critText =
-      critMultiplier === 2
-        ? `⚡ ${combo}x SUPER CRIT (2.0x DMG)`
-        : critMultiplier === 1.5
-          ? `🔥 ${combo}x CRIT READY (1.5x DMG)`
-          : `Combo: ${combo}x (5+ for 1.5x Crit)`;
-    ctx.fillText(critText, x, y + 25);
+    // Centered HP readout inside bar ("100 / 100")
+    ctx.font = '800 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.lineWidth = 2.5;
+    const hpText = `${hp} / ${maxHp}`;
+    ctx.strokeText(hpText, x + 12 + barW * 0.5, y + barH * 0.5 + 0.5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(hpText, x + 12 + barW * 0.5, y + barH * 0.5 + 0.5);
+    ctx.textBaseline = 'alphabetic';
+
+    // Crimson Heart Icon overlapping left edge of bar
+    const hx = x + 12;
+    const hy = y + barH * 0.5;
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy + 10);
+    ctx.bezierCurveTo(hx - 15, hy + 1, hx - 13, hy - 12, hx, hy - 4);
+    ctx.bezierCurveTo(hx + 13, hy - 12, hx + 15, hy + 1, hx, hy + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Compact Crit Tier Pill underneath when 5+ streak active
+    if (critMultiplier > 1) {
+      ctx.font = '800 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.lineWidth = 3;
+      const critLabel =
+        critMultiplier === 2
+          ? `⚡ ${combo}x SUPER CRIT (2x)`
+          : `🔥 ${combo}x CRIT (1.5x)`;
+      ctx.strokeText(critLabel, x + 12 + barW * 0.5, y + barH + 14);
+      ctx.fillStyle = critMultiplier === 2 ? '#fbbf24' : '#fde047';
+      ctx.fillText(critLabel, x + 12 + barW * 0.5, y + barH + 14);
+    }
 
     ctx.restore();
   }
@@ -875,70 +1005,101 @@ export class BossSwordDuelRenderer implements MiniGameRenderer {
     attackCharge: number,
     consecutiveTypos: number,
   ) {
-    const barW = 210;
+    const barW = 194;
+    const barH = 19;
     const hpRatio = bossMaxHp > 0 ? clampHp(bossHp, bossMaxHp) / bossMaxHp : 0;
     const chargeRatio = Math.max(0, Math.min(1, attackCharge));
+    const displayName = bossName.replace(/^Temple\s+/i, '').toUpperCase();
 
     ctx.save();
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
-    ctx.strokeStyle =
-      chargeRatio > 0.75
-        ? 'rgba(251, 113, 133, 0.8)'
-        : 'rgba(251, 191, 36, 0.45)';
-    ctx.lineWidth = 1.5;
+
+    // Bold outlined Boss Name above bar (matching "STONE GUARDIAN")
+    ctx.font = '800 11.5px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.lineWidth = 3.5;
+    ctx.strokeText(displayName, x + 24, y - 5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(displayName, x + 24, y - 5);
+
+    // Crisp pill-shaped Boss HP bar track
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.roundRect(x - 10, y - 22, barW + 20, 68, 10);
+    ctx.roundRect(x + 12, y, barW, barH, 9.5);
     ctx.fill();
     ctx.stroke();
 
-    // Boss Name & HP numbers
-    ctx.font = '700 11px system-ui, sans-serif';
-    ctx.fillStyle = '#fde68a';
-    ctx.fillText(`☠ ${bossName.toUpperCase()}`, x, y - 7);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#fca5a5';
-    ctx.fillText(`${bossHp.toLocaleString()} / ${bossMaxHp.toLocaleString()}`, x + barW, y - 7);
-    ctx.textAlign = 'left';
-
-    // Boss HP Bar
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
-    ctx.beginPath();
-    ctx.roundRect(x, y, barW, 12, 5);
-    ctx.fill();
-
+    // Vibrant Crimson Red Boss HP Fill
     if (hpRatio > 0) {
-      const hpGrad = ctx.createLinearGradient(x, 0, x + barW, 0);
-      hpGrad.addColorStop(0, '#dc2626');
-      hpGrad.addColorStop(1, '#f97316');
+      const hpGrad = ctx.createLinearGradient(x + 12, y, x + 12, y + barH);
+      hpGrad.addColorStop(0, '#f87171');
+      hpGrad.addColorStop(0.5, '#ef4444');
+      hpGrad.addColorStop(1, '#b91c1c');
       ctx.fillStyle = hpGrad;
       ctx.beginPath();
-      ctx.roundRect(x, y, Math.max(8, barW * hpRatio), 12, 5);
+      ctx.roundRect(x + 14, y + 2, Math.max(10, (barW - 4) * hpRatio), barH - 4, 7.5);
       ctx.fill();
     }
 
-    // Attack Charge Timer Bar underneath
-    ctx.font = '600 9.5px system-ui, sans-serif';
-    ctx.fillStyle = chargeRatio > 0.75 ? '#fda4af' : '#cbd5e1';
-    ctx.fillText('BOSS ATTACK CHARGE', x, y + 25);
+    // Centered HP readout inside bar ("1,240 / 2,000")
+    ctx.font = '800 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.lineWidth = 2.5;
+    const bossText = `${bossHp.toLocaleString()} / ${bossMaxHp.toLocaleString()}`;
+    ctx.strokeText(bossText, x + 12 + barW * 0.5, y + barH * 0.5 + 0.5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(bossText, x + 12 + barW * 0.5, y + barH * 0.5 + 0.5);
+    ctx.textBaseline = 'alphabetic';
 
-    // 3-typo strike pips on right
-    for (let i = 0; i < TYPOS_BEFORE_BOSS_STRIKE; i++) {
-      ctx.fillStyle = i < consecutiveTypos ? '#f43f5e' : 'rgba(148, 163, 184, 0.35)';
-      ctx.beginPath();
-      ctx.arc(x + barW - (TYPOS_BEFORE_BOSS_STRIKE - 1 - i) * 11 - 4, y + 22, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.95)';
+    // Guardian Skull Badge overlapping left edge of Boss HP Bar
+    const sx = x + 12;
+    const sy = y + barH * 0.5;
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(x, y + 30, barW, 7, 3.5);
+    ctx.arc(sx, sy - 1, 11, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
+    // Eyes & jaw
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(sx - 4, sy - 2, 2.3, 0, Math.PI * 2);
+    ctx.arc(sx + 4, sy - 2, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(sx - 4, sy + 4, 8, 2.5);
+
+    // Compact Attack Charge Bar + 3 Typo Warning Pips underneath
+    const chargeY = y + barH + 5;
+    const chargeW = barW - 34;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+    ctx.strokeStyle = chargeRatio > 0.75 ? '#fb7185' : 'rgba(251, 191, 36, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(x + 14, chargeY, chargeW, 6, 3);
+    ctx.fill();
+    ctx.stroke();
 
     if (chargeRatio > 0) {
       ctx.fillStyle = chargeRatio > 0.75 ? '#f43f5e' : '#fbbf24';
       ctx.beginPath();
-      ctx.roundRect(x, y + 30, Math.max(4, barW * chargeRatio), 7, 3.5);
+      ctx.roundRect(x + 15, chargeY + 1, Math.max(4, (chargeW - 2) * chargeRatio), 4, 2);
       ctx.fill();
+    }
+
+    // 3 typo warning pips right beside Attack Charge bar
+    for (let i = 0; i < TYPOS_BEFORE_BOSS_STRIKE; i++) {
+      ctx.fillStyle = i < consecutiveTypos ? '#f43f5e' : 'rgba(15, 23, 42, 0.7)';
+      ctx.strokeStyle = i < consecutiveTypos ? '#fecdd3' : 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(x + 14 + chargeW + 10 + i * 10, chargeY + 3, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     }
 
     ctx.restore();
@@ -993,28 +1154,30 @@ export function BossSwordDuel({
 
   return (
     <>
-      {/* Center-Top Battle Banner */}
+      {/* Center-Top Compact Wave & Crit Battle Banner (positioned cleanly inside canvas container) */}
       {!stageComplete && !combatState.playerDefeated && (
         <div
-          className="pointer-events-none absolute top-[54px] left-1/2 z-10 -translate-x-1/2"
+          className="pointer-events-none absolute top-2.5 left-1/2 z-10 -translate-x-1/2"
           data-testid="boss-battle-banner"
         >
-          <div className="flex flex-col items-center rounded-2xl border border-amber-400/50 bg-slate-950/85 px-6 py-1.5 shadow-xl shadow-amber-500/15 backdrop-blur-md">
-            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-amber-300">
-              <Swords className="h-3 w-3" />
-              <span data-testid="boss-wave-label">
-                WAVE {combatState.waveNumber} / 3
-              </span>
-              {combatState.critMultiplier > 1 && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-400/20 px-1.5 py-0.5 text-amber-200">
-                  <Flame className="h-3 w-3" />
-                  {combatState.critMultiplier}x CRIT
-                </span>
-              )}
-            </div>
-            <div className="font-khmer text-2xl font-bold text-white leading-loose">
+          <div className="flex items-center gap-2.5 rounded-full border border-amber-400/55 bg-[#141730]/88 px-4 py-1 shadow-lg shadow-amber-500/15 backdrop-blur-md">
+            <Swords className="h-3.5 w-3.5 text-amber-300" />
+            <span
+              className="text-[11px] font-extrabold tracking-widest text-amber-200 uppercase"
+              data-testid="boss-wave-label"
+            >
+              WAVE {combatState.waveNumber} / 3
+            </span>
+            <span className="text-slate-500">·</span>
+            <span className="font-khmer text-sm font-bold text-white leading-normal">
               {trimmedBanner}
-            </div>
+            </span>
+            {combatState.critMultiplier > 1 && (
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                <Flame className="h-3 w-3" />
+                {combatState.critMultiplier}x CRIT
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -1036,12 +1199,23 @@ export function BossSwordDuel({
               className="w-full max-w-lg rounded-2xl border border-amber-400/55 bg-slate-900/95 p-5 text-center shadow-2xl"
               data-testid="stage-complete-modal"
             >
-              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-300">
-                {isFinalWave ? (
-                  <Award className="h-7 w-7" />
-                ) : (
-                  <Swords className="h-6 w-6" />
-                )}
+              <div className="mx-auto mb-2 flex items-center justify-center gap-3">
+                <div
+                  className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-400/50 bg-slate-950/80 p-1 shadow-lg"
+                  style={{ boxShadow: `0 0 22px ${bossArt.glow}` }}
+                >
+                  <img
+                    src={bossArt.image}
+                    alt={bossArt.name}
+                    data-testid="boss-victory-portrait"
+                    className="h-full w-full object-contain"
+                  />
+                  {isFinalWave && (
+                    <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-slate-950 shadow">
+                      <Award className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                </div>
               </div>
 
               <h2 className="font-khmer text-xl font-bold text-amber-300 leading-normal">
@@ -1163,8 +1337,21 @@ export function BossSwordDuel({
               className="w-full max-w-lg rounded-2xl border border-rose-400/50 bg-slate-900/95 p-5 text-center shadow-2xl"
               data-testid="boss-defeat-modal"
             >
-              <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-300">
-                <ShieldAlert className="h-6 w-6" />
+              <div className="mx-auto mb-2 flex items-center justify-center">
+                <div
+                  className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-rose-400/50 bg-slate-950/80 p-1 shadow-lg"
+                  style={{ boxShadow: `0 0 20px ${bossArt.glow}` }}
+                >
+                  <img
+                    src={bossArt.image}
+                    alt={bossArt.name}
+                    data-testid="boss-defeat-portrait"
+                    className="h-full w-full object-contain"
+                  />
+                  <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-white shadow">
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                  </span>
+                </div>
               </div>
 
               <h2 className="font-khmer text-xl font-bold text-rose-200 leading-normal">

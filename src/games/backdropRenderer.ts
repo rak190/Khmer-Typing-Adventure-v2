@@ -1,3 +1,5 @@
+import { getWorldBackdropUrl } from '../assets/assetManifest';
+import { drawCoverBottomAnchored, getCachedSprite } from './spriteLoader';
 import type { WorldVisualTheme } from './types';
 
 function drawPrasatTower(
@@ -23,8 +25,11 @@ function drawPrasatTower(
 }
 
 /**
- * Renders a layered 2D parallax backdrop adapted to the active World (1..6).
- * Purely 2D Canvas, zero external images required, 60fps friendly.
+ * Renders the illustrated 16:9 World backdrop anchored cleanly to the bottom edge
+ * (so the sunlit sandstone courtyard aligns beneath Hero and Boss across 1280x720, 1440x900, 1920x1080),
+ * with subtle animated sky lanterns. Gracefully falls back to procedural temple silhouettes while loading.
+ *
+ * Returns `true` when the illustrated backdrop image was rendered, `false` when using fallback.
  */
 export function drawWorldBackdrop(
   ctx: CanvasRenderingContext2D,
@@ -34,10 +39,46 @@ export function drawWorldBackdrop(
   scrollOffset: number,
   time: number,
   horizonRatio = 0.72,
-) {
+): boolean {
+  const backdropUrl = getWorldBackdropUrl(theme.worldId);
+  const backdropImg = getCachedSprite(backdropUrl);
+
+  if (backdropImg) {
+    // Subtle breathing horizontal pan clamped inside cover overflow so edges never expose
+    const gentleParallax = Math.sin(scrollOffset * 0.002 + time * 0.12) * 18;
+    drawCoverBottomAnchored(ctx, backdropImg, w, h, gentleParallax);
+
+    // Subtle atmospheric top gradient so HUD badges and Boss Wave pill remain ultra-legible
+    const topWash = ctx.createLinearGradient(0, 0, 0, h * 0.28);
+    topWash.addColorStop(0, 'rgba(10, 14, 34, 0.36)');
+    topWash.addColorStop(1, 'rgba(10, 14, 34, 0)');
+    ctx.fillStyle = topWash;
+    ctx.fillRect(0, 0, w, h * 0.28);
+
+    // Subtle animated floating golden lanterns drifting gently in the sunlit sky
+    for (let i = 0; i < 4; i++) {
+      const lx = w * (0.28 + i * 0.145) + Math.sin(time * 0.65 + i * 1.9) * 8;
+      const ly = h * (0.18 + (i % 2) * 0.08) + Math.cos(time * 0.9 + i * 1.4) * 5;
+      const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 22);
+      glow.addColorStop(0, 'rgba(254, 240, 138, 0.48)');
+      glow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, 5, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    return true;
+  }
+
+  // Fallback procedural 2D World backdrop while image decodes
   const horizonY = h * horizonRatio;
 
-  // 1. Multi-stop World Sky Gradient
   const sky = ctx.createLinearGradient(0, 0, 0, horizonY + 30);
   sky.addColorStop(0, theme.skyTop);
   sky.addColorStop(0.55, theme.skyMid);
@@ -45,7 +86,6 @@ export function drawWorldBackdrop(
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
-  // 2. Soft celestial sun/moon halo
   const moonX = w * 0.78;
   const moonY = h * 0.25;
   const halo = ctx.createRadialGradient(moonX, moonY, 6, moonX, moonY, 85);
@@ -61,7 +101,6 @@ export function drawWorldBackdrop(
   ctx.arc(moonX, moonY, 18, 0, Math.PI * 2);
   ctx.fill();
 
-  // 3. Twinkling fireflies / stars
   for (let i = 0; i < 24; i++) {
     const sx = (((i * 97.3) % 100) / 100) * w;
     const sy = (((i * 43.7) % 58) / 100) * h + Math.sin(time * 0.9 + i) * 3;
@@ -72,7 +111,6 @@ export function drawWorldBackdrop(
     ctx.fill();
   }
 
-  // 4. Far Parallax Hills
   const farScroll = scrollOffset * 0.18;
   ctx.fillStyle = theme.silhouetteFar;
   ctx.beginPath();
@@ -90,7 +128,6 @@ export function drawWorldBackdrop(
   ctx.closePath();
   ctx.fill();
 
-  // 5. World-specific Temple / Landmark Silhouettes (mid-parallax)
   const midScroll = scrollOffset * 0.35;
   const tileW = 340;
   const startTile = Math.floor(midScroll / tileW) - 1;
@@ -100,7 +137,6 @@ export function drawWorldBackdrop(
   for (let t = startTile; t <= endTile; t++) {
     const baseX = t * tileW - midScroll + 160;
     if (theme.landmarkType === 'royal-angkor') {
-      // Classic 3-tower Angkor Wat cluster
       drawPrasatTower(ctx, baseX - 38, horizonY + 8, 0.72);
       drawPrasatTower(ctx, baseX, horizonY + 8, 1.05);
       drawPrasatTower(ctx, baseX + 38, horizonY + 8, 0.72);
@@ -112,13 +148,11 @@ export function drawWorldBackdrop(
       ctx.lineTo(baseX + 75, horizonY + 12);
       ctx.closePath();
       ctx.fill();
-      // Subtle magma glow at crater rim
       ctx.fillStyle = 'rgba(251, 113, 133, 0.32)';
       ctx.fillRect(baseX - 16, horizonY - 68, 32, 4);
       ctx.fillStyle = theme.silhouetteNear;
     } else if (theme.landmarkType === 'sky-pagoda') {
       drawPrasatTower(ctx, baseX, horizonY + 4, 0.92);
-      // Soft cloud band
       ctx.fillStyle = 'rgba(196, 181, 253, 0.12)';
       ctx.beginPath();
       ctx.ellipse(baseX, horizonY + 2, 62, 10, 0, 0, Math.PI * 2);
@@ -128,4 +162,6 @@ export function drawWorldBackdrop(
       drawPrasatTower(ctx, baseX, horizonY + 8, 0.85);
     }
   }
+
+  return false;
 }

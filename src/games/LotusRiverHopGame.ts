@@ -126,9 +126,8 @@ export class LotusRiverHopGame implements MiniGameRenderer {
     }
   }
 
-  update(dt: number, _width: number, _height: number, snapshot: GameSnapshot): void {
+  update(dt: number, _width: number, _height: number, _snapshot: GameSnapshot): void {
     this.time += dt;
-    this.syncPadLabels(snapshot);
 
     // Advance frog parabolic jump
     if (this.hopT < 1) {
