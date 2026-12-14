@@ -1,4 +1,5 @@
 import type { LessonStageKind, StagePracticeMode } from '../data/lessonCurriculum';
+export { truncateKhmer } from '../engine/khmerSyllableCoach';
 
 export type GameModeId =
   | 'lotus-hop'

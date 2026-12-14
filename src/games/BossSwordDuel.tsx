@@ -16,13 +16,14 @@ import { getWorldBossArt } from '../data/bosses';
 import { soundEffects } from '../engine/soundEffects';
 import { drawWorldBackdrop } from './backdropRenderer';
 import { getCachedSprite, preloadWorldAssets } from './spriteLoader';
-import type {
-  BossCombatHudState,
-  GameInputEvent,
-  GameSnapshot,
-  MiniGameRenderer,
-  StruggleKeySummary,
-  WorldVisualTheme,
+import {
+  truncateKhmer,
+  type BossCombatHudState,
+  type GameInputEvent,
+  type GameSnapshot,
+  type MiniGameRenderer,
+  type StruggleKeySummary,
+  type WorldVisualTheme,
 } from './types';
 
 export const PLAYER_MAX_HP = 100;
@@ -1147,10 +1148,7 @@ export function BossSwordDuel({
 }: BossSwordDuelOverlayProps) {
   const bossArt = getWorldBossArt(worldId);
   const isFinalWave = combatState.waveNumber === 3;
-  const trimmedBanner =
-    activeBannerText.length > 26
-      ? `${activeBannerText.slice(0, 26)}…`
-      : activeBannerText;
+  const trimmedBanner = truncateKhmer(activeBannerText, 20);
 
   return (
     <>

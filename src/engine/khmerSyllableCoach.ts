@@ -111,6 +111,17 @@ export function normalizeKhmerClusters(segments: string[]): string[] {
 }
 
 /**
+ * Truncates a Khmer string to at most `maxClusters` complete grapheme clusters
+ * (never splitting a Coeng `្` + subscript consonant or dependent vowel mid-cluster).
+ */
+export function truncateKhmer(text: string, maxClusters: number): string {
+  if (!text || maxClusters <= 0) return '';
+  const clusters = segmentKhmerGraphemes(text);
+  if (clusters.length <= maxClusters) return text;
+  return `${clusters.slice(0, maxClusters).join('')}…`;
+}
+
+/**
  * Decomposes a single Khmer grapheme cluster (e.g. "ត្រា") into its exact canonical
  * NiDA keystroke sequence (e.g. [ត (T)] -> [្ (J)] -> [រ (R)] -> [ា (A)]).
  */
@@ -208,6 +219,7 @@ export function buildItemTypingPlan(
       const key = findKhmerKeyByCode(code);
       const latin = key?.latin ?? code.replace(/^Key/, '');
       const khmer = key?.khmer ?? latin;
+      const cleanGlyph = code === 'Space' || khmer === ' ' ? '␣' : khmer;
       const step: KeystrokeStep = {
         output: khmer,
         code,
@@ -216,12 +228,12 @@ export function buildItemTypingPlan(
         requiredShiftCode: null,
         hand: key?.hand ?? 'left',
         finger: key?.finger ?? 'index',
-        displayGlyph: `${latin.toUpperCase()} · ${khmer}`,
+        displayGlyph: cleanGlyph,
         displayKeyHint: latin.toUpperCase(),
         isPhysicalOnly: true,
       };
       return {
-        cluster: `${latin.toUpperCase()} (${khmer})`,
+        cluster: cleanGlyph,
         index,
         steps: [step],
       };

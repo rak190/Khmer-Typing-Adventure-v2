@@ -50,10 +50,22 @@ describe('khmerSyllableCoach', () => {
     expect(getOppositeShiftCode('right')).toBe('ShiftLeft');
   });
 
-  it('builds physical-key plans for World 1 warmup items', () => {
-    const plan = buildItemTypingPlan('KeyF KeyD KeyF', 'physical-key');
-    expect(plan.clusters).toHaveLength(3);
-    expect(plan.flatSteps.map((s) => s.step.code)).toEqual(['KeyF', 'KeyD', 'KeyF']);
+  it('builds physical-key plans for World 1 warmup items with clean Khmer-only labels', () => {
+    const plan = buildItemTypingPlan('KeyF KeyD Space KeyF', 'physical-key');
+    expect(plan.clusters).toHaveLength(4);
+    expect(plan.flatSteps.map((s) => s.step.code)).toEqual([
+      'KeyF',
+      'KeyD',
+      'Space',
+      'KeyF',
+    ]);
+    expect(plan.clusters.map((c) => c.cluster)).toEqual(['ថ', 'ដ', '␣', 'ថ']);
+    expect(plan.flatSteps.map((s) => s.step.displayGlyph)).toEqual([
+      'ថ',
+      'ដ',
+      '␣',
+      'ថ',
+    ]);
   });
 
   it('detects visual-left vowel pressed before consonant (e.g. េ before ត)', () => {

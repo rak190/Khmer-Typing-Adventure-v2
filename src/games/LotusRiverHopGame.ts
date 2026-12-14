@@ -1,9 +1,10 @@
 import { drawWorldBackdrop } from './backdropRenderer';
-import type {
-  GameInputEvent,
-  GameSnapshot,
-  MiniGameRenderer,
-  WorldVisualTheme,
+import {
+  truncateKhmer,
+  type GameInputEvent,
+  type GameSnapshot,
+  type MiniGameRenderer,
+  type WorldVisualTheme,
 } from './types';
 
 type WaterRipple = {
@@ -27,6 +28,29 @@ type SplashDrop = {
 };
 
 const PAD_SPACING = 155;
+const COMBINING_MARK = /^[\u17B6-\u17D3\u17DD]/u;
+
+/**
+ * Resolves the exact live label for an upcoming lilypad (`offset = 0` is the very
+ * next pad ahead of the frog). Prefers `snapshot.upcomingKeyLabels` (1 pad per keystroke)
+ * and falls back to `activeCluster`/`upcomingLabels` if absent.
+ */
+export function resolveLotusPadLabel(
+  snapshot: GameSnapshot,
+  offset: number,
+): string | undefined {
+  if (offset < 0) return undefined;
+  const keyLabels = snapshot.upcomingKeyLabels;
+  if (keyLabels && keyLabels.length > 0) {
+    const raw = keyLabels[offset];
+    if (!raw) return undefined;
+    return COMBINING_MARK.test(raw) ? `\u25CC${raw}` : raw;
+  }
+  if (offset === 0) {
+    return snapshot.activeCluster || snapshot.activeLabel || undefined;
+  }
+  return snapshot.upcomingLabels[offset - 1];
+}
 
 export class LotusRiverHopGame implements MiniGameRenderer {
   readonly id = 'lotus-hop' as const;
@@ -43,9 +67,8 @@ export class LotusRiverHopGame implements MiniGameRenderer {
   private cameraX = 0;
   private ripples: WaterRipple[] = [];
   private droplets: SplashDrop[] = [];
-  private lastPadLabels: string[] = [];
 
-  reset(snapshot: GameSnapshot): void {
+  reset(_snapshot: GameSnapshot): void {
     this.time = 0;
     this.padIndex = 0;
     this.frogFromPad = 0;
@@ -56,16 +79,6 @@ export class LotusRiverHopGame implements MiniGameRenderer {
     this.cameraX = 0;
     this.ripples = [];
     this.droplets = [];
-    this.syncPadLabels(snapshot);
-  }
-
-  private syncPadLabels(snapshot: GameSnapshot) {
-    // Store the active label on padIndex+1 (the next pad to hop onto), and upcoming labels further ahead
-    const nextPad = this.padIndex + 1;
-    this.lastPadLabels[nextPad] = snapshot.activeCluster || snapshot.activeLabel;
-    snapshot.upcomingLabels.forEach((lbl, i) => {
-      this.lastPadLabels[nextPad + 1 + i] = lbl;
-    });
   }
 
   onEvent(event: GameInputEvent, snapshot: GameSnapshot): void {
@@ -80,7 +93,6 @@ export class LotusRiverHopGame implements MiniGameRenderer {
       this.frogToPad = this.padIndex;
       this.hopT = 0;
       this.wobbleTime = 0;
-      this.syncPadLabels(snapshot);
 
       // Spawn water ripple on takeoff pad
       this.ripples.push({
@@ -287,19 +299,19 @@ export class LotusRiverHopGame implements MiniGameRenderer {
         this.drawLotusFlower(ctx, sx - 20, sy - 6);
       }
 
-      // Target Khmer glyph on upcoming pads
+      // Target Khmer glyph on upcoming pads (synced live from upcomingKeyLabels)
       const label =
-        idx === this.padIndex + 1
-          ? snapshot.activeCluster || snapshot.activeLabel
-          : this.lastPadLabels[idx];
+        idx > this.padIndex
+          ? resolveLotusPadLabel(snapshot, idx - (this.padIndex + 1))
+          : undefined;
 
-      if (label && idx > this.padIndex) {
+      if (label) {
         ctx.save();
         ctx.font = '700 20px "Kantumruy Pro", "Noto Sans Khmer", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = isNextTarget ? '#fef08a' : 'rgba(226, 232, 240, 0.82)';
-        ctx.fillText(label.slice(0, 8), sx, sy - 26);
+        ctx.fillText(truncateKhmer(label, 4), sx, sy - 26);
         ctx.restore();
       }
     }

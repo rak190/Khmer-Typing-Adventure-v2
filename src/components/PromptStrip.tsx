@@ -165,7 +165,7 @@ export function PromptStrip({
 
                     {/* Keystroke Chip Box */}
                     <div
-                      className={`flex min-w-[50px] items-center justify-center gap-1.5 rounded-xl border px-2 py-0.5 transition-all duration-150 ${
+                      className={`flex min-w-[44px] items-center justify-center rounded-xl border px-3 py-0.5 transition-all duration-150 ${
                         done
                           ? 'border-amber-400/65 bg-amber-500/15 text-amber-200'
                           : current
@@ -175,17 +175,6 @@ export function PromptStrip({
                     >
                       <span className="font-khmer text-base font-bold leading-tight">
                         {step.displayGlyph}
-                      </span>
-                      <span
-                        className={`rounded px-1 py-0.5 font-mono text-[9.5px] font-bold ${
-                          current
-                            ? 'bg-[#38f2ff]/20 text-[#8ff8ff]'
-                            : done
-                              ? 'bg-amber-400/15 text-amber-200/80'
-                              : 'bg-slate-950/60 text-slate-400'
-                        }`}
-                      >
-                        {step.displayKeyHint}
                       </span>
                     </div>
                   </div>

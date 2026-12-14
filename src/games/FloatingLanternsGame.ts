@@ -1,9 +1,10 @@
 import { drawWorldBackdrop } from './backdropRenderer';
-import type {
-  GameInputEvent,
-  GameSnapshot,
-  MiniGameRenderer,
-  WorldVisualTheme,
+import {
+  truncateKhmer,
+  type GameInputEvent,
+  type GameSnapshot,
+  type MiniGameRenderer,
+  type WorldVisualTheme,
 } from './types';
 
 type LanternSlot = {
@@ -58,14 +59,19 @@ export class FloatingLanternsGame implements MiniGameRenderer {
     this.sparks = [];
     this.rings = [];
     this.lanterns = [];
+    this.nextId = 1;
     this.rebuildLanterns(snapshot);
   }
 
-  private rebuildLanterns(snapshot: GameSnapshot) {
-    const labels = [
+  private getTargetLanternLabels(snapshot: GameSnapshot): string[] {
+    return [
       snapshot.activeLabel || snapshot.activeCluster,
       ...snapshot.upcomingLabels.slice(0, 4),
     ].filter(Boolean);
+  }
+
+  private rebuildLanterns(snapshot: GameSnapshot) {
+    const labels = this.getTargetLanternLabels(snapshot);
 
     this.lanterns = labels.map((label, idx) => ({
       id: this.nextId++,
@@ -166,15 +172,19 @@ export class FloatingLanternsGame implements MiniGameRenderer {
     this.lastWidth = width;
     this.lastHeight = height;
 
-    // Ensure active lantern always matches current snapshot
-    if (this.lanterns.length === 0) {
+    // Keep lanterns [0..4] dynamically synced with live active + upcoming labels
+    const targetLabels = this.getTargetLanternLabels(snapshot);
+    if (this.lanterns.length !== targetLabels.length) {
       this.rebuildLanterns(snapshot);
     } else if (
-      snapshot.activeLabel &&
-      this.lanterns[0].label !== snapshot.activeLabel &&
-      this.lanterns[0].label !== snapshot.activeCluster
+      targetLabels.length > 0 &&
+      this.lanterns[0].label !== targetLabels[0]
     ) {
       this.rebuildLanterns(snapshot);
+    } else {
+      for (let i = 0; i < targetLabels.length; i++) {
+        this.lanterns[i].label = targetLabels[i];
+      }
     }
 
     for (const l of this.lanterns) {
@@ -222,13 +232,19 @@ export class FloatingLanternsGame implements MiniGameRenderer {
     }
 
     // 3. Draw background lanterns first, then active lantern on top
-    const ordered = [...this.lanterns].reverse();
+    const liveLabels = this.getTargetLanternLabels(snapshot);
+    const ordered = this.lanterns
+      .map((lantern, slotIdx) => ({
+        lantern,
+        label: liveLabels[slotIdx] ?? lantern.label,
+      }))
+      .reverse();
     const stepFill =
       snapshot.totalStepsInItem > 0
         ? snapshot.stepIndex / snapshot.totalStepsInItem
         : 0;
 
-    for (const l of ordered) {
+    for (const { lantern: l, label } of ordered) {
       const swayX = Math.sin(this.time * 1.4 + l.phase) * (l.isActive ? 8 : 12);
       const bobY = Math.cos(this.time * 1.1 + l.phase) * 7;
       const wobbleRot = l.wobble > 0 ? Math.sin(l.wobble * 44) * 0.14 : 0;
@@ -238,7 +254,7 @@ export class FloatingLanternsGame implements MiniGameRenderer {
       const color = theme.lanternColors[l.colorIdx % theme.lanternColors.length];
       const scale = (l.isActive ? 1.14 : 0.78) + l.pulse * 0.09;
 
-      this.drawLantern(ctx, cx, cy, scale, wobbleRot, color, l.label, l.isActive, stepFill);
+      this.drawLantern(ctx, cx, cy, scale, wobbleRot, color, label, l.isActive, stepFill);
     }
 
     // 4. Golden Spark Particles
@@ -334,7 +350,7 @@ export class FloatingLanternsGame implements MiniGameRenderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#0f172a';
-    ctx.fillText(label.slice(0, 8), 0, 1);
+    ctx.fillText(truncateKhmer(label, 5), 0, 1);
 
     ctx.restore();
   }

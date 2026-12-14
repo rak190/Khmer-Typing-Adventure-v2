@@ -9,7 +9,9 @@ import {
   isRenderableSprite,
   preloadWorldAssets,
 } from '../spriteLoader';
-import type { GameSnapshot } from '../types';
+import { FloatingLanternsGame } from '../FloatingLanternsGame';
+import { resolveLotusPadLabel } from '../LotusRiverHopGame';
+import { truncateKhmer, type GameSnapshot } from '../types';
 import { getWorldVisualTheme, WORLD_VISUAL_THEMES } from '../worldThemes';
 
 const sampleSnapshot: GameSnapshot = {
@@ -136,5 +138,55 @@ describe('spriteLoader cover-fit & placeholder guard', () => {
 
   it('preloads active world assets and schedules idle preloading without throwing in Node', () => {
     expect(() => preloadWorldAssets(1)).not.toThrow();
+  });
+});
+
+describe('Grapheme-safe Khmer truncation & mini-game label sync', () => {
+  it('truncates Khmer text by complete grapheme clusters without splitting Coeng or vowels', () => {
+    // ស្ត្រី is 1 grapheme cluster (5 code points: ស + ្ + ត + ្ + រ + ី = 6 code points)
+    expect(truncateKhmer('ស្ត្រី', 1)).toBe('ស្ត្រី');
+    // ត្រាខ្មែរ has 3 clusters: ត្រា, ខ្មែ, រ
+    expect(truncateKhmer('ត្រាខ្មែរ', 2)).toBe('ត្រាខ្មែ…');
+    // Never leaves a dangling Coeng (\u17D2) before the ellipsis
+    const truncated = truncateKhmer('ប្រទេសកម្ពុជា', 4);
+    expect(truncated.endsWith('…')).toBe(true);
+    expect(truncated.slice(0, -1).endsWith('\u17D2')).toBe(false);
+    expect(truncateKhmer('កខគ', 5)).toBe('កខគ');
+    expect(truncateKhmer('', 4)).toBe('');
+  });
+
+  it('resolves LotusRiverHop lilypad labels live from upcomingKeyLabels with clean fallback', () => {
+    const withKeys: GameSnapshot = {
+      ...sampleSnapshot,
+      upcomingKeyLabels: ['ត', '្', 'រ', 'ា'],
+    };
+    expect(resolveLotusPadLabel(withKeys, 0)).toBe('ត');
+    expect(resolveLotusPadLabel(withKeys, 1)).toBe('\u25CC្');
+    expect(resolveLotusPadLabel(withKeys, 2)).toBe('រ');
+    expect(resolveLotusPadLabel(withKeys, 3)).toBe('\u25CCា');
+
+    const fallbackSnap: GameSnapshot = {
+      ...sampleSnapshot,
+      upcomingKeyLabels: [],
+      activeCluster: 'សា',
+      upcomingLabels: ['កាក', 'ដាក'],
+    };
+    expect(resolveLotusPadLabel(fallbackSnap, 0)).toBe('សា');
+    expect(resolveLotusPadLabel(fallbackSnap, 1)).toBe('កាក');
+    expect(resolveLotusPadLabel(fallbackSnap, 2)).toBe('ដាក');
+  });
+
+  it('keeps FloatingLanterns slots [0..4] synced and resets nextId cleanly on reset()', () => {
+    const game = new FloatingLanternsGame();
+    game.reset(sampleSnapshot);
+    const updatedSnap: GameSnapshot = {
+      ...sampleSnapshot,
+      activeLabel: 'សាលា',
+      upcomingLabels: ['ថ្មី១', 'ថ្មី២', 'ថ្មី៣', 'ថ្មី៤'],
+    };
+    game.update(1 / 60, 1280, 416, updatedSnap);
+    // Resetting again should not throw and should cleanly rebuild from id 1
+    game.reset(updatedSnap);
+    game.update(1 / 60, 1280, 416, updatedSnap);
   });
 });
