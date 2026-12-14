@@ -96,8 +96,8 @@ describe('Phase 5 Verification — Virtual NiDA Mapping (Normal, L/R Shift, AltG
 
     // AltGr via AltRight held, AltGraph state, and Windows Ctrl+Alt
     expect(
-      resolveVirtualNidaKey(mockKey('Semicolon'), { altRightHeld: true })?.value,
-    ).toBe('ៗ');
+      resolveVirtualNidaKey(mockKey('Equal'), { altRightHeld: true })?.value,
+    ).toBe('៎');
     expect(
       resolveVirtualNidaKey(mockKey('KeyE', { altGraph: true }))?.value,
     ).toBe('ឯ');

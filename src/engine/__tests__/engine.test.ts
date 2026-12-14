@@ -11,6 +11,7 @@ import {
   KHMER_ZWSP,
   resolveVirtualNidaKey,
 } from '../nidaInputEngine';
+import { findKhmerKeyByOutput } from '../../data/keyboardMap';
 import { LocalStorageProgressStore } from '../../storage/progressStore';
 
 function mockKeyEvent(
@@ -123,8 +124,28 @@ describe('nidaInputEngine', () => {
     expect(resolveVirtualNidaKey(mockKeyEvent('KeyK'))?.value).toBe('ក');
     expect(resolveVirtualNidaKey(mockKeyEvent('KeyK', { shiftKey: true }))?.value).toBe('គ');
     expect(
-      resolveVirtualNidaKey(mockKeyEvent('Semicolon'), { altRightHeld: true })?.value,
-    ).toBe('ៗ');
+      resolveVirtualNidaKey(mockKeyEvent('KeyE'), { altRightHeld: true })?.value,
+    ).toBe('ឯ');
+    expect(
+      resolveVirtualNidaKey(mockKeyEvent('Equal'), { altRightHeld: true })?.value,
+    ).toBe('៎');
+  });
+
+  it('maps official Standard Khmer NiDA number-row Shift diacritics and signs', () => {
+    const cases: Array<[string, string]> = [
+      ['័', 'Digit7'],
+      ['ៗ', 'Digit2'],
+      ['៛', 'Digit4'],
+      ['៍', 'Digit6'],
+      ['៏', 'Digit8'],
+      ['៌', 'Minus'],
+    ];
+    for (const [glyph, expectedCode] of cases) {
+      const match = findKhmerKeyByOutput(glyph);
+      expect(match, `Missing NiDA mapping for ${glyph}`).not.toBeNull();
+      expect(match?.key.code).toBe(expectedCode);
+      expect(match?.modifier).toBe('shift');
+    }
   });
 
   it('ignores CapsLock and standalone modifier keys without false typos', () => {
