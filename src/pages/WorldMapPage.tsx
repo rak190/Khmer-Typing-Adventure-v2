@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
+  Flame,
   Lock,
   Play,
   Sparkles,
@@ -26,6 +28,10 @@ import { useDemoMode } from '../context/DemoModeContext';
 import { lessonCurriculum } from '../data/lessonCurriculum';
 import { getWorldVisualTheme } from '../games/worldThemes';
 import { progressStore } from '../storage/progressStore';
+import {
+  CULTURAL_TREASURES,
+  getDailyMissionsForDate,
+} from '../data/dailyMissions';
 import { AppTopNav, type AppView } from '../components/AppTopNav';
 import { useLocale } from '../i18n/LocaleContext';
 
@@ -113,6 +119,23 @@ export function WorldMapPage({
   );
   const [selectedLessonId, setSelectedLessonId] = useState<AdventureNodeId>(
     nextStageInfo.target.levelId,
+  );
+  const [missionsOpen, setMissionsOpen] = useState<boolean>(false);
+
+  const dailyState = useMemo(() => progressStore.getDailyMissionsState(), []);
+  const todayMissions = useMemo(
+    () => getDailyMissionsForDate(dailyState.dateKey),
+    [dailyState.dateKey],
+  );
+  const completedMissionsCount = todayMissions.filter(
+    (m) => dailyState.progress[m.id] >= m.target,
+  ).length;
+  const nextTreasure = useMemo(
+    () =>
+      CULTURAL_TREASURES.find(
+        (tr) => !dailyState.unlockedTreasureIds.includes(tr.id),
+      ) ?? null,
+    [dailyState.unlockedTreasureIds],
   );
 
   const selectedWorld =
@@ -281,31 +304,156 @@ export function WorldMapPage({
             </p>
           </div>
 
-          <div className="flex flex-col items-end gap-2">
-          <button
-            type="button"
-            data-testid="continue-next-stage-btn"
-            onClick={() => onStartStage(nextStageInfo.target)}
-            className="flex shrink-0 items-center gap-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-4 py-2 text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110"
-          >
-            <Play className="h-4 w-4 fill-slate-950" />
-            <div className="text-left leading-tight">
-              <div
-                className={`text-xs font-extrabold uppercase tracking-wide ${
-                  locale === 'km' ? 'font-khmer normal-case leading-normal' : ''
+          <div className="relative flex flex-col items-end gap-2">
+          <div className="flex items-center gap-2">
+            {/* Daily Streak Flame Pill */}
+            <div
+              data-testid="daily-streak-pill"
+              title={`Best streak: ${dailyState.bestStreak} days`}
+              className="flex items-center gap-1.5 rounded-xl border border-orange-400/50 bg-slate-950/80 px-3 py-2 text-xs font-extrabold text-orange-300 shadow-md backdrop-blur-md"
+            >
+              <Flame className="h-4 w-4 fill-orange-400 text-orange-400" />
+              <span>{dailyState.currentStreak}d</span>
+              <span
+                className={`text-[10px] font-semibold text-orange-200/80 ${
+                  locale === 'km' ? 'font-khmer leading-normal' : ''
                 }`}
               >
-                {t('continueNextStage')}
+                {t('dailyStreakLabel')}
+              </span>
+            </div>
+
+            {/* Collapsible Today's Missions (X/3) Button */}
+            <button
+              type="button"
+              data-testid="daily-missions-toggle"
+              aria-expanded={missionsOpen}
+              onClick={() => setMissionsOpen((o) => !o)}
+              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold shadow-md backdrop-blur-md transition ${
+                completedMissionsCount === 3
+                  ? 'border-emerald-400/60 bg-emerald-950/80 text-emerald-200'
+                  : 'border-amber-400/50 bg-slate-950/80 text-amber-200 hover:border-amber-300'
+              }`}
+            >
+              <span>🎯</span>
+              <span className={locale === 'km' ? 'font-khmer leading-normal' : ''}>
+                {t('todaysMissions')} ({completedMissionsCount}/3)
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  missionsOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            <button
+              type="button"
+              data-testid="continue-next-stage-btn"
+              onClick={() => onStartStage(nextStageInfo.target)}
+              className="flex shrink-0 items-center gap-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-4 py-2 text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110"
+            >
+              <Play className="h-4 w-4 fill-slate-950" />
+              <div className="text-left leading-tight">
+                <div
+                  className={`text-xs font-extrabold uppercase tracking-wide ${
+                    locale === 'km' ? 'font-khmer normal-case leading-normal' : ''
+                  }`}
+                >
+                  {t('continueNextStage')}
+                </div>
+                <div className="text-[11px] font-semibold text-slate-900">
+                  W{nextStageInfo.target.worldId} ·{' '}
+                  {nextStageInfo.target.levelId === 'boss'
+                    ? 'Boss'
+                    : `L${nextStageInfo.target.levelId}`}{' '}
+                  · S{nextStageInfo.target.stageIndex + 1} ({nextStageInfo.stageTitleEn})
+                </div>
               </div>
-              <div className="text-[11px] font-semibold text-slate-900">
-                W{nextStageInfo.target.worldId} ·{' '}
-                {nextStageInfo.target.levelId === 'boss'
-                  ? 'Boss'
-                  : `L${nextStageInfo.target.levelId}`}{' '}
-                · S{nextStageInfo.target.stageIndex + 1} ({nextStageInfo.stageTitleEn})
+            </button>
+          </div>
+
+          {/* Collapsible Today's Missions Floating Card */}
+          {missionsOpen && (
+            <div
+              data-testid="daily-missions-panel"
+              className="w-88 rounded-2xl border border-amber-400/50 bg-[#141730]/95 p-3.5 text-xs text-slate-100 shadow-2xl backdrop-blur-xl"
+            >
+              <div className="mb-2.5 flex items-center justify-between border-b border-slate-700/70 pb-2">
+                <span
+                  className={`font-extrabold text-amber-300 ${
+                    locale === 'km' ? 'font-khmer leading-normal' : ''
+                  }`}
+                >
+                  {t('todaysMissions')} · {dailyState.dateKey}
+                </span>
+                <span className="text-[11px] font-bold text-slate-300">
+                  {dailyState.unlockedTreasureIds.length} / {CULTURAL_TREASURES.length} 🪷
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {todayMissions.map((mission) => {
+                  const val = Math.min(mission.target, dailyState.progress[mission.id] ?? 0);
+                  const done = val >= mission.target;
+                  const pct = Math.round((val / mission.target) * 100);
+                  return (
+                    <div
+                      key={mission.id}
+                      data-testid={`daily-mission-${mission.id}`}
+                      className={`rounded-xl border p-2 ${
+                        done
+                          ? 'border-emerald-400/50 bg-emerald-950/35'
+                          : 'border-slate-700/80 bg-slate-950/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`font-bold ${
+                            done ? 'text-emerald-300' : 'text-white'
+                          } ${locale === 'km' ? 'font-khmer leading-normal' : ''}`}
+                        >
+                          {done ? '✓ ' : ''}
+                          {locale === 'km' ? mission.titleKh : mission.titleEn}
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] font-bold text-amber-300">
+                          {val}/{mission.target}
+                        </span>
+                      </div>
+                      <p
+                        className={`mt-0.5 text-[11px] text-slate-400 ${
+                          locale === 'km' ? 'font-khmer leading-normal' : ''
+                        }`}
+                      >
+                        {locale === 'km' ? mission.descriptionKh : mission.descriptionEn}
+                      </p>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                        <div
+                          className={`h-full rounded-full ${
+                            done ? 'bg-emerald-400' : 'bg-amber-400'
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-2.5 py-2 text-[11px]">
+                <span className="text-base">
+                  {nextTreasure ? nextTreasure.icon : '👑'}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold text-amber-200">
+                    {nextTreasure
+                      ? `Reward: ${locale === 'km' ? nextTreasure.titleKh : nextTreasure.titleEn}`
+                      : 'All 8 Cultural Treasures Collected!'}
+                  </div>
+                </div>
               </div>
             </div>
-          </button>
+          )}
+
           {!worldUnlocked && (
             <div className="pointer-events-none flex max-w-sm items-center gap-2 rounded-xl border border-rose-400/40 bg-rose-950/80 px-3.5 py-2 text-xs text-rose-200 backdrop-blur-md">
               <Lock className="h-4 w-4 shrink-0" />

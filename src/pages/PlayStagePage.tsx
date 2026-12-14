@@ -19,6 +19,8 @@ import {
 import { soundEngine } from '../audio/soundEngine';
 import { trmAnalytics, type TrmLayer } from '../engine/trmAnalytics';
 import { progressStore } from '../storage/progressStore';
+import { type CulturalTreasure, type DailyMissionDefinition } from '../data/dailyMissions';
+import { useLocale } from '../i18n/LocaleContext';
 import type {
   GameSelectionMode,
   GameSnapshot,
@@ -55,6 +57,7 @@ export function PlayStagePage({
   customSession = null,
   onExitToMap,
 }: PlayStagePageProps) {
+  const { locale, t } = useLocale();
   const [worldId, setWorldId] = useState<number>(initialTarget?.worldId ?? 1);
   const [levelId, setLevelId] = useState<CurriculumLevel['id']>(
     initialTarget?.levelId ?? 1,
@@ -109,6 +112,10 @@ export function PlayStagePage({
   const [coachTip, setCoachTip] = useState<CoachTip | null>(null);
   const [lastFeedback, setLastFeedback] = useState<KeyFeedback>(null);
   const [resetNonce, setResetNonce] = useState<number>(0);
+  const [dailyToast, setDailyToast] = useState<{
+    missions: DailyMissionDefinition[];
+    treasure: CulturalTreasure | null;
+  } | null>(null);
 
   const gameStageRef = useRef<GameStageHandle | null>(null);
   const imeInputRef = useRef<HTMLInputElement | null>(null);
@@ -116,6 +123,8 @@ export function PlayStagePage({
   const feedbackTimerRef = useRef<number | null>(null);
   const lastKeyTimestampRef = useRef<number | null>(null);
   const struggleMapRef = useRef<Map<string, StruggleAccumulator>>(new Map());
+  const completedItemsInRunRef = useRef<number>(0);
+  const maxComboInRunRef = useRef<number>(0);
   const stageCompleteRef = useRef<boolean>(false);
   stageCompleteRef.current = stageComplete;
   const correctCountRef = useRef<number>(0);
@@ -290,6 +299,9 @@ export function PlayStagePage({
     }
     lastKeyTimestampRef.current = null;
     struggleMapRef.current = new Map();
+    completedItemsInRunRef.current = 0;
+    maxComboInRunRef.current = 0;
+    setDailyToast(null);
     setItemIndex(0);
     setFlatStepIndex(0);
     setPendingMultiPrefix('');
@@ -413,6 +425,22 @@ export function PlayStagePage({
         setBossBadgeWorldIds(progressStore.getBossBadges().map((b) => b.worldId));
       }
 
+      const missionUpdate = progressStore.recordDailyMissionActivity({
+        accuracy: finalAcc,
+        itemsCompleted: completedItemsInRunRef.current,
+        maxCombo: maxComboInRunRef.current,
+        isChallengeArena: customSession?.mode === 'arena',
+      });
+      if (
+        missionUpdate.unlockedTreasure ||
+        missionUpdate.newlyCompletedMissions.length > 0
+      ) {
+        setDailyToast({
+          missions: missionUpdate.newlyCompletedMissions,
+          treasure: missionUpdate.unlockedTreasure,
+        });
+      }
+
       return { finalCpm, finalAcc, stars, passed };
     },
     [
@@ -485,6 +513,7 @@ export function PlayStagePage({
 
   const advanceStep = useCallback(
     (nextCorrectCount: number, nextCombo: number, typedGlyph: string) => {
+      maxComboInRunRef.current = Math.max(maxComboInRunRef.current, nextCombo);
       const nextStepIdx = flatStepIndex + 1;
       const currentClusterIdx = currentFlatEntry?.clusterIndex ?? 0;
       const nextEntry = typingPlan.flatSteps[nextStepIdx];
@@ -536,6 +565,7 @@ export function PlayStagePage({
       }
 
       // Finished current item
+      completedItemsInRunRef.current += 1;
       const nextItemIdx = customSession
         ? (itemIndex + 1) % stage.items.length
         : itemIndex + 1;
@@ -1027,6 +1057,46 @@ export function PlayStagePage({
           showHands={showHands}
         />
       </div>
+
+      {/* Subtle Toast when a Daily Mission completes or a Cultural Treasure unlocks */}
+      {dailyToast && (
+        <div
+          data-testid="daily-mission-toast"
+          className="pointer-events-auto fixed top-14 right-5 z-50 flex max-w-sm items-start gap-3 rounded-2xl border border-amber-400/70 bg-[#141730]/95 px-4 py-3 text-xs text-slate-100 shadow-2xl backdrop-blur-md"
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-lg">
+            {dailyToast.treasure ? dailyToast.treasure.icon : '🎯'}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="font-bold text-amber-300">
+              {dailyToast.treasure
+                ? t('treasureUnlockedToast')
+                : t('missionCompleteToast')}
+            </div>
+            {dailyToast.treasure ? (
+              <div className="font-khmer mt-0.5 font-semibold text-white leading-normal">
+                {locale === 'km'
+                  ? dailyToast.treasure.titleKh
+                  : `${dailyToast.treasure.titleEn} (${dailyToast.treasure.titleKh})`}
+              </div>
+            ) : (
+              <div className="font-khmer mt-0.5 text-slate-200 leading-normal">
+                {dailyToast.missions
+                  .map((m) => (locale === 'km' ? m.titleKh : m.titleEn))
+                  .join(' · ')}
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setDailyToast(null)}
+            className="text-slate-400 hover:text-white"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* First-Time Home-Row F/J Tactile Bump Check on World 1 Level 1 Stage 1 */}
       {showHomeRowCheck && (

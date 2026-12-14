@@ -1,4 +1,13 @@
 import type { AdventureNodeId } from '../data/adventureWorlds';
+import {
+  createDefaultDailyMissionsState,
+  ensureDailyMissionsForToday,
+  getLocalDateKey,
+  recordDailyMissionSession,
+  type DailyMissionsState,
+  type DailyMissionSessionInput,
+  type DailyMissionUpdateResult,
+} from '../data/dailyMissions';
 
 export type StageCompletionRecord = {
   worldId: number;
@@ -38,12 +47,18 @@ export interface ProgressStore {
   getBossBadges(): BossBadgeRecord[];
   awardBossBadge(badge: BossBadgeRecord): void;
   getUnlockedWorldIds(): number[];
+  getDailyMissionsState(todayKey?: string): DailyMissionsState;
+  recordDailyMissionActivity(
+    input: DailyMissionSessionInput,
+    todayKey?: string,
+  ): DailyMissionUpdateResult;
   clearProgress(): void;
 }
 
 const STAGE_STORAGE_KEY = 'kta_v2_stage_progress';
 const LESSON_STORAGE_KEY = 'kta_v2_lesson_progress';
 const BADGE_STORAGE_KEY = 'kta_v2_boss_badges';
+const DAILY_MISSIONS_STORAGE_KEY = 'kta_v2_daily_missions';
 
 function safeGetStorage(): Storage | null {
   try {
@@ -68,6 +83,7 @@ export class LocalStorageProgressStore implements ProgressStore {
   private memoryStages: Record<string, StageCompletionRecord> = {};
   private memoryLessons: LessonProgressRecord[] = [];
   private memoryBadges: BossBadgeRecord[] = [];
+  private memoryDailyMissions: DailyMissionsState | null = null;
 
   getAllStageResults(): Record<string, StageCompletionRecord> {
     const storage = safeGetStorage();
@@ -227,16 +243,69 @@ export class LocalStorageProgressStore implements ProgressStore {
     return Array.from(unlocked).sort((a, b) => a - b);
   }
 
+  getDailyMissionsState(todayKey: string = getLocalDateKey()): DailyMissionsState {
+    const storage = safeGetStorage();
+    let parsed: DailyMissionsState | null = null;
+    if (storage) {
+      try {
+        const raw = storage.getItem(DAILY_MISSIONS_STORAGE_KEY);
+        if (raw) {
+          parsed = JSON.parse(raw) as DailyMissionsState;
+        }
+      } catch {
+        parsed = null;
+      }
+    } else {
+      parsed = this.memoryDailyMissions;
+    }
+
+    const base =
+      parsed && typeof parsed.dateKey === 'string' && parsed.progress
+        ? parsed
+        : createDefaultDailyMissionsState(todayKey);
+    const normalized = ensureDailyMissionsForToday(base, todayKey);
+
+    if (normalized !== parsed) {
+      this.saveDailyMissionsState(normalized);
+    }
+    return normalized;
+  }
+
+  recordDailyMissionActivity(
+    input: DailyMissionSessionInput,
+    todayKey: string = getLocalDateKey(),
+  ): DailyMissionUpdateResult {
+    const current = this.getDailyMissionsState(todayKey);
+    const result = recordDailyMissionSession(current, input, todayKey);
+    this.saveDailyMissionsState(result.nextState);
+    return result;
+  }
+
+  private saveDailyMissionsState(state: DailyMissionsState): void {
+    const storage = safeGetStorage();
+    if (storage) {
+      try {
+        storage.setItem(DAILY_MISSIONS_STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        this.memoryDailyMissions = state;
+      }
+    } else {
+      this.memoryDailyMissions = state;
+    }
+  }
+
   clearProgress(): void {
     this.memoryStages = {};
     this.memoryLessons = [];
     this.memoryBadges = [];
+    this.memoryDailyMissions = null;
     const storage = safeGetStorage();
     if (storage) {
       try {
         storage.removeItem(STAGE_STORAGE_KEY);
         storage.removeItem(LESSON_STORAGE_KEY);
         storage.removeItem(BADGE_STORAGE_KEY);
+        storage.removeItem(DAILY_MISSIONS_STORAGE_KEY);
       } catch {
         // ignore
       }

@@ -12,7 +12,10 @@ import {
   Swords,
   Waves,
 } from 'lucide-react';
+import { useMemo } from 'react';
 import type { CulturalBadgeStatus } from '../data/badges';
+import { CULTURAL_TREASURES } from '../data/dailyMissions';
+import { progressStore } from '../storage/progressStore';
 import { AppTopNav, type AppView } from '../components/AppTopNav';
 import { useLocale } from '../i18n/LocaleContext';
 
@@ -56,6 +59,11 @@ export function BadgeCabinetPage({
   maxStars,
 }: BadgeCabinetPageProps) {
   const { locale, t } = useLocale();
+  const dailyState = useMemo(() => progressStore.getDailyMissionsState(), []);
+  const unlockedTreasures = useMemo(
+    () => new Set(dailyState.unlockedTreasureIds),
+    [dailyState.unlockedTreasureIds],
+  );
   const unlockedCount = badges.filter((b) => b.unlocked).length;
   const worldBadges = badges.filter((b) => b.category === 'world');
   const masteryBadges = badges.filter((b) => b.category === 'mastery');
@@ -214,6 +222,85 @@ export function BadgeCabinetPage({
                     <div className="mt-1 text-[10px] text-slate-400">
                       {badge.progressLabel}
                     </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Cambodian Cultural Treasures (X / 8) */}
+        <section>
+          <div className="mb-2.5 flex items-center justify-between">
+            <div>
+              <h2
+                className={`text-xs font-bold uppercase tracking-wider text-amber-300 ${
+                  locale === 'km' ? 'font-khmer normal-case leading-normal' : ''
+                }`}
+              >
+                {t('culturalTreasuresHeading')} ({unlockedTreasures.size} /{' '}
+                {CULTURAL_TREASURES.length})
+              </h2>
+              <p
+                className={`text-[11px] text-slate-400 ${
+                  locale === 'km' ? 'font-khmer leading-normal' : ''
+                }`}
+              >
+                {t('culturalTreasuresSubtitle')}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 rounded-xl border border-orange-400/40 bg-orange-400/10 px-3 py-1 text-xs font-bold text-orange-200">
+              <Flame className="h-3.5 w-3.5 text-orange-400" />
+              <span>
+                {dailyState.currentStreak}d {t('dailyStreakLabel')}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-4 gap-3" data-testid="cultural-treasures-grid">
+            {CULTURAL_TREASURES.map((treasure) => {
+              const unlocked = unlockedTreasures.has(treasure.id);
+              return (
+                <div
+                  key={treasure.id}
+                  data-testid={`treasure-card-${treasure.id}`}
+                  data-unlocked={unlocked ? 'true' : 'false'}
+                  className={`flex flex-col justify-between rounded-2xl border p-4 transition ${
+                    unlocked
+                      ? 'border-amber-400/60 bg-gradient-to-b from-amber-500/15 to-slate-900 shadow-lg shadow-amber-500/10'
+                      : 'border-slate-800 bg-slate-900/70 opacity-75'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <div
+                        className={`flex h-11 w-11 items-center justify-center rounded-xl text-2xl ${
+                          unlocked
+                            ? 'bg-amber-400/20'
+                            : 'bg-slate-800 grayscale opacity-50'
+                        }`}
+                      >
+                        {treasure.icon}
+                      </div>
+                      {unlocked ? (
+                        <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+                      ) : (
+                        <Lock className="h-4 w-4 text-slate-600" />
+                      )}
+                    </div>
+                    <h3 className="font-khmer mt-3 text-sm font-bold text-white leading-normal">
+                      {treasure.titleKh}
+                    </h3>
+                    <div className="text-xs font-semibold text-amber-200/90">
+                      {treasure.titleEn}
+                    </div>
+                    <p
+                      className={`mt-1 text-[11px] text-slate-400 ${
+                        locale === 'km' ? 'font-khmer leading-normal' : ''
+                      }`}
+                    >
+                      {locale === 'km' ? treasure.descriptionKh : treasure.descriptionEn}
+                    </p>
                   </div>
                 </div>
               );
