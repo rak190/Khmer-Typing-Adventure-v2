@@ -9,7 +9,7 @@ const GROUPS = [
     name: 'hero',
     dir: path.join(ROOT, 'src', 'assets', 'hero'),
     exts: ['.png'],
-    vf: 'scale=512:512:flags=lanczos',
+    vf: "scale='min(768,iw)':-2:flags=lanczos",
     quality: '85',
   },
   {

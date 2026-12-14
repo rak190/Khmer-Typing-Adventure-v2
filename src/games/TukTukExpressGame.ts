@@ -1,4 +1,6 @@
+import { heroSprites } from '../assets/assetManifest';
 import { drawWorldBackdrop } from './backdropRenderer';
+import { getCachedSprite, preloadWorldAssets } from './spriteLoader';
 import type {
   GameInputEvent,
   GameSnapshot,
@@ -40,7 +42,9 @@ export class TukTukExpressGame implements MiniGameRenderer {
   private scrolls: FlyingScroll[] = [];
   private exhaust: ExhaustPuff[] = [];
 
-  reset(_snapshot: GameSnapshot): void {
+  reset(snapshot: GameSnapshot): void {
+    preloadWorldAssets(snapshot.worldId);
+    getCachedSprite(heroSprites.remorkHero);
     this.time = 0;
     this.roadScroll = 0;
     this.speed = 135;
@@ -194,7 +198,8 @@ export class TukTukExpressGame implements MiniGameRenderer {
     this.drawTukTuk(
       ctx,
       tukX,
-      tukBaseY + suspensionBounce,
+      tukBaseY,
+      suspensionBounce,
       this.roadScroll * 0.06,
       theme.accent,
       theme.secondary,
@@ -274,12 +279,54 @@ export class TukTukExpressGame implements MiniGameRenderer {
     ctx: CanvasRenderingContext2D,
     x: number,
     y: number,
+    suspensionBounce: number,
     wheelAngle: number,
     accent: string,
     secondary: string,
   ) {
+    const remorkImg = getCachedSprite(heroSprites.remorkHero);
+    const inGreenZone = this.rhythmGauge >= 0.45 && this.rhythmGauge <= 0.9;
+
     ctx.save();
     ctx.translate(x, y);
+
+    if (remorkImg) {
+      const spriteW = 165;
+      const aspect =
+        remorkImg.naturalWidth > 0
+          ? remorkImg.naturalHeight / remorkImg.naturalWidth
+          : 2 / 3;
+      const spriteH = Math.round(spriteW * aspect);
+
+      // Warm headlight beam cone ahead of the remork
+      const beam = ctx.createLinearGradient(68, -28 + suspensionBounce, 185, -14);
+      beam.addColorStop(0, 'rgba(254, 240, 138, 0.34)');
+      beam.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(68, -34 + suspensionBounce);
+      ctx.lineTo(185, -52);
+      ctx.lineTo(185, 4);
+      ctx.lineTo(68, -18 + suspensionBounce);
+      ctx.closePath();
+      ctx.fill();
+
+      // Soft ground shadow anchored firmly on the road beneath the remork
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 72, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Suspension bounce + slight forward speed tilt in the green rhythm zone
+      const speedTilt = inGreenZone ? 0.045 : this.bump > 0 ? -0.045 : 0;
+      ctx.translate(0, suspensionBounce);
+      ctx.rotate(speedTilt);
+      ctx.drawImage(remorkImg, -spriteW / 2, -spriteH + 10, spriteW, spriteH);
+      ctx.restore();
+      return;
+    }
+
+    ctx.translate(0, suspensionBounce);
 
     // Headlight beam cone
     const beam = ctx.createLinearGradient(54, -22, 165, -10);

@@ -5,6 +5,7 @@ import world4GoldenLibrary from './worlds/world4-golden-library.webp';
 import world5ShadowVolcano from './worlds/world5-shadow-volcano.webp';
 import world6RoyalAngkor from './worlds/world6-royal-angkor.webp';
 import angkorHeroSprite from './hero/angkor-hero.webp';
+import remorkHeroSprite from './hero/remork-hero.webp';
 
 export const mapImages = {
   world1: world1AngkorCourtyard,
@@ -26,6 +27,7 @@ export const worldBackdrops: Record<number, string> = {
 
 export const heroSprites = {
   angkorHero: angkorHeroSprite,
+  remorkHero: remorkHeroSprite,
 } as const;
 
 export function getWorldBackdropUrl(worldId: number): string {
