@@ -7,7 +7,9 @@ import {
   getCritMultiplier,
   PLAYER_MAX_HP,
   WAVE_BOSS_MAX_HP,
+  WORLD_BOSS_ELEMENTAL_STYLES,
 } from '../BossSwordDuel';
+import { soundEngine } from '../../audio/soundEngine';
 import { resolveGameModeForStage } from '../gameRegistry';
 import type { GameSnapshot } from '../types';
 import { LocalStorageProgressStore } from '../../storage/progressStore';
@@ -168,5 +170,71 @@ describe('ProgressStore Boss Badges & World Unlocking', () => {
 
     expect(store.getBossBadges()).toHaveLength(1);
     expect(store.getUnlockedWorldIds()).toEqual([1, 2]);
+  });
+});
+
+describe('BossSwordDuel Anime RPG VFX, Elemental Attacks, Parry & Shatter', () => {
+  it('defines distinct elemental attack styles for all 6 World Bosses', () => {
+    expect(Object.keys(WORLD_BOSS_ELEMENTAL_STYLES)).toHaveLength(6);
+    const kinds = new Set(
+      [1, 2, 3, 4, 5, 6].map((w) => WORLD_BOSS_ELEMENTAL_STYLES[w].kind),
+    );
+    expect(kinds.size).toBe(6);
+  });
+
+  it('handles 3-tier sword skills, boss taunts, Golden Aegis Parry, and 0.8s defeat shatter across all 6 worlds', () => {
+    expect(() => soundEngine.playShieldParry()).not.toThrow();
+    expect(() => soundEngine.playBossTauntChuckle()).not.toThrow();
+    expect(() => soundEngine.playBossShatterVictoryChord()).not.toThrow();
+
+    for (let worldId = 1; worldId <= 6; worldId++) {
+      const duel = new BossSwordDuelRenderer();
+      const snap = makeBossSnapshot({ worldId, waveNumber: 2, totalItems: 4 });
+      duel.reset(snap);
+
+      // Mistake triggers boss taunt + arms parry warning
+      duel.onEvent({ type: 'mistake', expectedGlyph: 'ស', actualGlyph: 'ក' }, snap);
+
+      // 3 consecutive clean hits trigger Hero Golden Aegis Shield Parry
+      for (let i = 1; i <= 3; i++) {
+        duel.onEvent(
+          { type: 'key-hit', typedGlyph: 'ស', combo: i, stepIndex: i, totalStepsInItem: 4 },
+          snap,
+        );
+      }
+
+      // Tier 0 Normal, Tier 1 Lotus Cross (5x), Tier 2 Naga Lightning Ultimate (10x+)
+      for (const combo of [2, 6, 12]) {
+        duel.onEvent(
+          {
+            type: 'item-complete',
+            completedItem: 'សាលា',
+            combo,
+            itemIndex: 1,
+            totalItems: 4,
+          },
+          makeBossSnapshot({ worldId, combo }),
+        );
+        for (let f = 0; f < 10; f++) {
+          duel.update(1 / 60, 1280, 416, snap);
+        }
+      }
+
+      // Finishing blow triggers 0.8s golden shatter explosion
+      duel.onEvent(
+        {
+          type: 'item-complete',
+          completedItem: 'សាលា',
+          combo: 15,
+          itemIndex: 4,
+          totalItems: 4,
+        },
+        makeBossSnapshot({ worldId, combo: 15 }),
+      );
+      expect(duel.getCombatState().bossKnockedOut).toBe(true);
+      for (let f = 0; f < 60; f++) {
+        duel.update(1 / 60, 1280, 416, snap);
+      }
+    }
   });
 });

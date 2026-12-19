@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { soundEngine } from '../../audio/soundEngine';
 import { buildItemTypingPlan } from '../../engine/khmerSyllableCoach';
 import {
   AngkorRunnerGame,
@@ -88,6 +89,39 @@ describe('AngkorRunnerGame', () => {
       for (let f = 0; f < 120; f++) {
         game.update(1 / 60, 1280, 416, snap({ itemIndex: 1 }));
       }
+    }
+  });
+
+  it('handles hit-stop, Star Power (combo >= 10), dizzy bonk, fireworks, and Mario SFX safely', () => {
+    expect(() => soundEngine.playMarioCoinChime()).not.toThrow();
+    expect(() => soundEngine.playEnemyStompPop()).not.toThrow();
+    expect(() => soundEngine.playCartoonBonk()).not.toThrow();
+
+    const game = new AngkorRunnerGame();
+    const starSnap = snap({ combo: 12 });
+    game.reset(starSnap);
+
+    for (let i = 0; i < 12; i++) {
+      game.onEvent(
+        { type: 'key-hit', typedGlyph: 'ត', combo: 12 + i, stepIndex: i % 4, totalStepsInItem: 4 },
+        snap({ combo: 12 + i, stepIndex: i % 4 }),
+      );
+      for (let f = 0; f < 12; f++) {
+        game.update(1 / 60, 1280, 416, snap({ combo: 12 + i, stepIndex: i % 4 }));
+      }
+    }
+
+    game.onEvent({ type: 'mistake', expectedGlyph: 'ក', actualGlyph: 'ខ' }, snap({ combo: 0 }));
+    for (let f = 0; f < 40; f++) {
+      game.update(1 / 60, 1280, 416, snap({ combo: 0 }));
+    }
+
+    game.onEvent(
+      { type: 'stage-complete', cpm: 60, accuracy: 99, stars: 3, passed: true },
+      snap({ itemIndex: 1, combo: 15 }),
+    );
+    for (let f = 0; f < 120; f++) {
+      game.update(1 / 60, 1280, 416, snap({ itemIndex: 1, combo: 15 }));
     }
   });
 });

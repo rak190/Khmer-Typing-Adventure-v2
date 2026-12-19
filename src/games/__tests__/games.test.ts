@@ -11,6 +11,8 @@ import {
 } from '../spriteLoader';
 import { FloatingLanternsGame } from '../FloatingLanternsGame';
 import { resolveLotusPadLabel } from '../LotusRiverHopGame';
+import { TukTukExpressGame } from '../TukTukExpressGame';
+import { soundEngine } from '../../audio/soundEngine';
 import { truncateKhmer, type GameSnapshot } from '../types';
 import { getWorldVisualTheme, WORLD_VISUAL_THEMES } from '../worldThemes';
 
@@ -188,5 +190,36 @@ describe('Grapheme-safe Khmer truncation & mini-game label sync', () => {
     // Resetting again should not throw and should cleanly rebuild from id 1
     game.reset(updatedSnap);
     game.update(1 / 60, 1280, 416, updatedSnap);
+  });
+
+  it('TukTukExpressGame handles Nitro Wheelie, parcel deliveries, slapstick mistakes, and horn SFX smoothly', () => {
+    expect(() => soundEngine.playTukTukHornBoing()).not.toThrow();
+    const game = new TukTukExpressGame();
+    const turboSnap: GameSnapshot = { ...sampleSnapshot, stageKind: 'sentence', combo: 12 };
+    game.reset(turboSnap);
+
+    for (let i = 0; i < 40; i++) {
+      game.onEvent(
+        { type: 'key-hit', typedGlyph: 'ក', combo: 12 + i, stepIndex: 1, totalStepsInItem: 4 },
+        turboSnap,
+      );
+      if (i % 4 === 0) {
+        game.onEvent({ type: 'cluster-complete', completedCluster: 'សា', combo: 12 + i }, turboSnap);
+      }
+      if (i % 8 === 0) {
+        game.onEvent(
+          { type: 'item-complete', completedItem: 'សាលា', combo: 12 + i, itemIndex: 1, totalItems: 8 },
+          turboSnap,
+        );
+      }
+      if (i % 7 === 0) {
+        game.onEvent({ type: 'mistake', expectedGlyph: 'ល', actualGlyph: 'ក' }, { ...turboSnap, combo: 0 });
+      }
+      game.update(1 / 60, 1280, 416, turboSnap);
+    }
+
+    for (let f = 0; f < 80; f++) {
+      game.update(1 / 60, 1280, 416, turboSnap);
+    }
   });
 });
