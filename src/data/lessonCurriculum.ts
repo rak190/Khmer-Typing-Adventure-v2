@@ -1760,7 +1760,7 @@ export const lessonCurriculum: CurriculumWorld[] = [
               "ផ្សេងៗ",
               "រឿយៗ"
             ],
-            "hint": "ក្មេងៗ: វាយ ក្មេង រួចចុច AltGr + Semicolon ដើម្បីដាក់ ៗ។"
+            "hint": "ក្មេងៗ: វាយ ក្មេង រួចចុច Shift + 2 ដើម្បីដាក់ ៗ។"
           },
           {
             "id": "w2-l5-s3",
@@ -2206,7 +2206,7 @@ export const lessonCurriculum: CurriculumWorld[] = [
               "ឯកសារ",
               "ឱកាស"
             ],
-            "hint": "ព្យញ្ជនមកមុនស្រះជានិច្ច។ AltGr + ; សម្រាប់ ៗ។"
+            "hint": "ព្យញ្ជនមកមុនស្រះជានិច្ច។ Shift + 2 សម្រាប់ ៗ។"
           },
           {
             "id": "w2-boss-s3",
@@ -2810,7 +2810,7 @@ export const lessonCurriculum: CurriculumWorld[] = [
         "labelEn": "Khmer Diacritics",
         "category": "Diacritic Foundations",
         "skillCategory": "diacritics",
-        "objective": "រៀនវាយសញ្ញាវណ្ណយុត្តិខ្មែរសំខាន់ៗ៖ បន្តក់ ់ (Quote), សំយោគសញ្ញា ័ (AltGr+Quote), រះមុខ ះ (ប្តូរ+H), និគ្គហិត ំ (ប្តូរ+M)។",
+        "objective": "រៀនវាយសញ្ញាវណ្ណយុត្តិខ្មែរសំខាន់ៗ៖ បន្តក់ ់ (Quote), សំយោគសញ្ញា ័ (ប្តូរ+7), រះមុខ ះ (ប្តូរ+H), និគ្គហិត ំ (ប្តូរ+M)។",
         "focusKeys": [
           "់",
           "័",
@@ -2840,7 +2840,7 @@ export const lessonCurriculum: CurriculumWorld[] = [
           "KeyJ"
         ],
         "unicodeRule": "សញ្ញាវណ្ណយុត្តិ ត្រូវវាយនៅចុងបញ្ចប់នៃព្យាង្គ បន្ទាប់ពីព្យញ្ជន ឬស្រៈ។",
-        "unicodeOutputExplained": "Quote = ់ (បន្តក់), AltGr+Quote = ័ (សំយោគសញ្ញា), ប្តូរ+H = ះ (រះមុខ), ប្តូរ+M = ំ (និគ្គហិត)",
+        "unicodeOutputExplained": "Quote = ់ (បន្តក់), ប្តូរ+7 = ័ (សំយោគសញ្ញា), ប្តូរ+H = ះ (រះមុខ), ប្តូរ+M = ំ (និគ្គហិត)",
         "successCriteria": "វាយសញ្ញាវណ្ណយុត្តិខ្មែរដោយភាពត្រឹមត្រូវ ៩២% ឡើងទៅ។",
         "minimumAccuracy": 92,
         "speedTargetCpm": 28,
@@ -2849,8 +2849,8 @@ export const lessonCurriculum: CurriculumWorld[] = [
             "id": "w3-l6-s1",
             "kind": "warmup",
             "titleKh": "បន្តក់ និងសំយោគសញ្ញា (Bantoc ់ & Samyok Sanya ័)",
-            "titleEn": "Diacritic Drills — Quote Key (់) & AltGr+Quote (័)",
-            "mission": "ហាត់ចុចសញ្ញាបន្តក់ ់ (Quote) និងសំយោគសញ្ញា ័ (AltGr + Quote)។",
+            "titleEn": "Diacritic Drills — Quote Key (់) & Shift+7 (័)",
+            "mission": "ហាត់ចុចសញ្ញាបន្តក់ ់ (Quote) និងសំយោគសញ្ញា ័ (Shift + 7)។",
             "skill": "Precise pinky actuation on Quote key for Khmer diacritics.",
             "mechanic": "Diacritic keystroke discovery and syllable application.",
             "targetCount": 10,
@@ -2868,7 +2868,7 @@ export const lessonCurriculum: CurriculumWorld[] = [
               "ភ័យ",
               "សព្វ"
             ],
-            "hint": "កត់: ក (K) + ់ (Quote) + ត (T)។ ជ័យ: ជ (ប្តូរ+C) + ័ (AltGr+Quote) + យ (Y)។"
+            "hint": "កត់: ក (K) + ់ (Quote) + ត (T)។ ជ័យ: ជ (ប្តូរ+C) + ័ (ប្តូរ+7) + យ (Y)។"
           },
           {
             "id": "w3-l6-s2",
@@ -3463,7 +3463,7 @@ export const lessonCurriculum: CurriculumWorld[] = [
               "គ្រួសារដែលមានសុភមង្គលនាំមកនូវភាពកក់ក្តៅដល់ចិត្ត។",
               "នៅពេលល្ងាចគ្រួសារយើងជួបជុំគ្នាហូបបាយយ៉ាងរីករាយ។"
             ],
-            "hint": "កូនៗ: កូន + AltGr + Semicolon (ៗ)។"
+            "hint": "កូនៗ: កូន + Shift + 2 (ៗ)។"
           }
         ]
       },
@@ -4179,7 +4179,7 @@ export const lessonCurriculum: CurriculumWorld[] = [
               "សូមអរគុណច្រើនលោកគ្រូ! មិនអីទេកូន។",
               "សាមគ្គីរស់ បែកបាក់សាមគ្គីស្លាប់។"
             ],
-            "hint": "សង្កេតសញ្ញាសួរ ? (Left ប្តូរ + /) និង ៗ (AltGr + ;)។"
+            "hint": "សង្កេតសញ្ញាសួរ ? (Left ប្តូរ + /) និង ៗ (ប្តូរ + 2)។"
           },
           {
             "id": "w4-boss-s3",
